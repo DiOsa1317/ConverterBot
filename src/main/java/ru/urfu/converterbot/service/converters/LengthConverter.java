@@ -1,6 +1,7 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.LengthData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.service.models.LengthType;
 import ru.urfu.converterbot.service.models.QuantityType;
 
@@ -14,13 +15,13 @@ import java.util.Map;
  */
 public class LengthConverter implements QuantityConverter {
 
-    private final LengthData lengthData;
+    private final ConversionRateRepository rateRepository;
 
     /**
-     * Создаёт конвертер, получая данные о соотношении длин
+     * Создаёт конвертер с репозиторием коэффициентов.
      */
-    public LengthConverter(LengthData lengthData)  {
-        this.lengthData = lengthData;
+    public LengthConverter(ConversionRateRepository rateRepository) {
+        this.rateRepository = rateRepository;
     }
 
     @Override
@@ -28,8 +29,15 @@ public class LengthConverter implements QuantityConverter {
         if (from == to) {
             return value;
         }
-        return value.multiply(lengthData.rates().get(from))
-                .divide(lengthData.rates().get(to), 10, RoundingMode.HALF_UP);
+
+        ConversionRate rate = rateRepository.findByCodes(from.getCode(), to.getCode())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Не найден коэффициент конвертации: "
+                                + from.getCode() + " -> " + to.getCode()));
+
+        return value.multiply(rate.multiplier())
+                .add(rate.offsetValue())
+                .setScale(10, RoundingMode.HALF_UP);
     }
 
     @Override

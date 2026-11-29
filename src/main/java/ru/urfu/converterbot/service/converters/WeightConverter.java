@@ -1,6 +1,7 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.WeightData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.service.models.QuantityType;
 import ru.urfu.converterbot.service.models.WeightType;
 
@@ -14,13 +15,13 @@ import java.util.Map;
  */
 public class WeightConverter implements QuantityConverter {
 
-    private final WeightData weightData;
+    private final ConversionRateRepository rateRepository;
 
     /**
      * Создаёт конвертер, получая данные о соотношении весов
      */
-    public WeightConverter(WeightData weightData) {
-        this.weightData = weightData;
+    public WeightConverter(ConversionRateRepository rateRepository) {
+        this.rateRepository = rateRepository;
     }
 
     @Override
@@ -29,8 +30,14 @@ public class WeightConverter implements QuantityConverter {
             return value;
         }
 
-        return value.multiply(weightData.rates().get(from))
-                .divide(weightData.rates().get(to), 10, RoundingMode.HALF_UP);
+        ConversionRate rate = rateRepository.findByCodes(from.getCode(), to.getCode())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Не найден коэффициент конвертации: "
+                                + from.getCode() + " -> " + to.getCode()));
+
+        return value.multiply(rate.multiplier())
+                .add(rate.offsetValue())
+                .setScale(10, RoundingMode.HALF_UP);
     }
 
     @Override

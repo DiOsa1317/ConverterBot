@@ -1,11 +1,11 @@
 package ru.urfu.converterbot.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ru.urfu.converterbot.service.converters.models.CurrencyData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.service.models.CurrencyType;
 
 import java.math.BigDecimal;
@@ -16,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -34,11 +35,13 @@ public class CurrencyRateService {
     private static final long REFRESH_PERIOD_HOURS = 6;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
-    private final CurrencyData currencyData;
+    private final ConversionRateRepository rateRepository;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private ScheduledExecutorService scheduler;
+
+    private volatile LocalDateTime lastUpdated;
 
     private final Logger logger = LoggerFactory.getLogger(CurrencyRateService.class);
 
@@ -47,9 +50,9 @@ public class CurrencyRateService {
      *
      * @param currencyData хранилище курсов
      */
-    public CurrencyRateService(CurrencyData currencyData) {
-        this.currencyData = currencyData;
-        httpClient = HttpClient.newBuilder()
+    public CurrencyRateService(ConversionRateRepository rateRepository) {
+        this.rateRepository = rateRepository;
+        this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(REQUEST_TIMEOUT)
                 .build();
     }
@@ -60,31 +63,62 @@ public class CurrencyRateService {
      * @param currencyData хранилище курсов
      * @param httpClient клиент, запрашивающий данные
      */
-    public CurrencyRateService(CurrencyData currencyData, HttpClient httpClient) {
-        this.currencyData = currencyData;
+    public CurrencyRateService(
+            ConversionRateRepository rateRepository,
+            HttpClient httpClient) {
+        this.rateRepository = rateRepository;
         this.httpClient = httpClient;
     }
 
     /**
-     * Обновляет курсы валют.
-     *
-     * @return {@code true}, если обновление выполнено успешно; иначе {@code false}
+     * Обновляет курсы валют в базе данных.
      */
     public boolean updateRates() {
         try {
-            var matrix = new EnumMap<CurrencyType, Map<CurrencyType, BigDecimal>>(CurrencyType.class);
+            var matrix =
+                    new EnumMap<CurrencyType, Map<CurrencyType, BigDecimal>>(
+                            CurrencyType.class);
+
             for (var base : CurrencyType.values()) {
-                var row = fetchRatesForBase(base);
-                matrix.put(base, row);
+                matrix.put(base, fetchRatesForBase(base));
             }
-            var updatedAt = LocalDateTime.now();
-            currencyData.update(matrix, updatedAt);
-            logger.info("Курсы валют обновлены: {}", updatedAt);
+
+            var rates = new ArrayList<ConversionRate>();
+
+            for (var entry : matrix.entrySet()) {
+                var from = entry.getKey();
+
+                for (var rateEntry : entry.getValue().entrySet()) {
+                    var to = rateEntry.getKey();
+
+                    rates.add(new ConversionRate(
+                            from.getCode(),
+                            to.getCode(),
+                            rateEntry.getValue(),
+                            BigDecimal.ZERO
+                    ));
+                }
+            }
+
+            if (!rateRepository.saveAll(rates)) {
+                throw new IllegalStateException(
+                        "Не удалось сохранить курсы валют в базе данных");
+            }
+
+            lastUpdated = LocalDateTime.now();
+            logger.info("Курсы валют обновлены: {}", lastUpdated);
             return true;
         } catch (Exception exception) {
             logger.error("Не удалось обновить курсы валют, используются прежние", exception);
             return false;
         }
+    }
+
+    /**
+     * Возвращает время последнего успешного обновления.
+     */
+    public LocalDateTime lastUpdated() {
+        return lastUpdated;
     }
 
     /**

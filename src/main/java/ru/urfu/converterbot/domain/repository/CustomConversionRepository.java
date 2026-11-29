@@ -1,4 +1,4 @@
-package ru.urfu.converterbot.service.repository;
+package ru.urfu.converterbot.domain.repository;
 
 import ru.urfu.converterbot.service.models.CustomConversion;
 

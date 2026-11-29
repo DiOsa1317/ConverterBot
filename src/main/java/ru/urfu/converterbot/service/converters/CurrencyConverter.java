@@ -1,6 +1,7 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.CurrencyData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.service.models.CurrencyType;
 import ru.urfu.converterbot.service.models.QuantityType;
 
@@ -9,19 +10,24 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Конвертер валют для обработки запросов на конвертацию.
  */
 public class CurrencyConverter implements QuantityConverter {
 
-    private final CurrencyData currencyData;
+    private final ConversionRateRepository rateRepository;
+
+    private final Supplier<LocalDateTime> lastUpdatedSupplier;
 
     /**
      * Создаёт конвертер, получая данные о соотношении валют
      */
-    public CurrencyConverter(CurrencyData currencyData) {
-        this.currencyData = currencyData;
+    public CurrencyConverter(ConversionRateRepository rateRepository,
+        Supplier<LocalDateTime> lastUpdatedSupplier) {
+        this.rateRepository = rateRepository;
+        this.lastUpdatedSupplier = lastUpdatedSupplier;
     }
 
     @Override
@@ -30,7 +36,13 @@ public class CurrencyConverter implements QuantityConverter {
             return value;
         }
 
-        return value.multiply(currencyData.rates().get(from).get(to))
+        ConversionRate rate = rateRepository.findByCodes(from.getCode(), to.getCode())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Не найден коэффициент конвертации: "
+                                + from.getCode() + " -> " + to.getCode()));
+
+        return value.multiply(rate.multiplier())
+                .add(rate.offsetValue())
                 .setScale(10, RoundingMode.HALF_UP);
     }
 
@@ -51,7 +63,7 @@ public class CurrencyConverter implements QuantityConverter {
      * @return время последнего обновления или {@code null}, если обновления ещё не было
      */
     public LocalDateTime lastUpdated() {
-        return currencyData.lastUpdated();
+        return lastUpdatedSupplier.get();
     }
 
     @Override

@@ -1,9 +1,9 @@
 package ru.urfu.converterbot.service.converters;
 
+import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.CustomQuantityType;
 import ru.urfu.converterbot.service.models.QuantityType;
-import ru.urfu.converterbot.service.repository.CustomConversionRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

@@ -3,13 +3,12 @@ package ru.urfu.converterbot.keyboard.service;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
+import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
+import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.*;
 
 import ru.urfu.converterbot.service.BotResponseProcessor;
-import ru.urfu.converterbot.service.repository.CustomConversionRepository;
-
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepository;
 
 import java.time.format.DateTimeFormatter;
 

@@ -8,6 +8,8 @@ import java.util.Optional;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
+import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
+import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.BotReply;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
@@ -16,8 +18,6 @@ import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotResponseProcessor;
 import ru.urfu.converterbot.service.MessageFormatter;
 import ru.urfu.converterbot.service.models.CustomConversion;
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepository;
-import ru.urfu.converterbot.service.repository.CustomConversionRepository;
 
 /**
  * Обработчик текстовых сообщений пользователя

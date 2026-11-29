@@ -1,8 +1,10 @@
-package ru.urfu.converterbot.service.repository;
+package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConfig;
+import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.SqlExecutor;
+import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 import ru.urfu.converterbot.service.models.ConversionHistory;
 
 import java.sql.PreparedStatement;
@@ -15,15 +17,15 @@ import java.util.List;
 /**
  * Класс, отвечающий за доступ к истории конвертаций.
  */
-public class ConversionHistoryRepositoryImp implements ConversionHistoryRepository {
+public class ConversionHistoryRepositoryImpl implements ConversionHistoryRepository {
 
     private static final Logger logger =
-            LoggerFactory.getLogger(ConversionHistoryRepositoryImp.class);
+            LoggerFactory.getLogger(ConversionHistoryRepositoryImpl.class);
 
-    private final DatabaseConfig dbConfig;
+    private final DatabaseConnection dbConnection;
 
-    public ConversionHistoryRepositoryImp(DatabaseConfig dbConfig) {
-        this.dbConfig = dbConfig;
+    public ConversionHistoryRepositoryImpl(DatabaseConnection dbConnection) {
+        this.dbConnection = dbConnection;
     }
 
     @Override 
@@ -34,7 +36,7 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
+            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
                 bindSave(preparedStatement, chatId, input, result);
                 return preparedStatement.executeUpdate() > 0;
             });
@@ -57,7 +59,7 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
+            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
                 bindFindPage(preparedStatement, chatId, limit, offset);
 
                 var resultSet = preparedStatement.executeQuery();
@@ -85,7 +87,7 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
+            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
                 preparedStatement.setLong(1, chatId);
 
                 var resultSet = preparedStatement.executeQuery();
@@ -110,7 +112,7 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
+            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
                 preparedStatement.setLong(1, chatId);
                 return preparedStatement.executeUpdate() > 0;
             });

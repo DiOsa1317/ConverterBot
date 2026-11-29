@@ -1,6 +1,4 @@
-package ru.urfu.converterbot.service.repository;
-
-import ru.urfu.converterbot.db.DatabaseConfig;
+package ru.urfu.converterbot.db;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -34,9 +32,9 @@ public final class SqlExecutor {
      * @return результат действия
      * @throws SQLException при ошибке доступа к БД
      */
-    public static <T> T execute(DatabaseConfig dbConfig, String sql, SqlFunction<T> action)
+    public static <T> T execute(DatabaseConnection dbConnection, String sql, SqlFunction<T> action)
             throws SQLException {
-        try (var connection = dbConfig.getConnection();
+        try (var connection = dbConnection.getConnection();
              var statement = connection.prepareStatement(sql)) {
             return action.apply(statement);
         }

@@ -1,6 +1,7 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.TemperatureData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.service.models.QuantityType;
 import ru.urfu.converterbot.service.models.TemperatureType;
 
@@ -14,13 +15,13 @@ import java.util.Map;
  */
 public class TemperatureConverter implements QuantityConverter {
 
-    private final TemperatureData temperatureData;
+    private final ConversionRateRepository rateRepository;
 
     /**
      * Создаёт конвертер, получая данные о соотношении температур
      */
-    public TemperatureConverter(TemperatureData temperatureData) {
-        this.temperatureData = temperatureData;
+    public TemperatureConverter(ConversionRateRepository rateRepository) {
+        this.rateRepository = rateRepository;
     }
 
     @Override
@@ -29,13 +30,13 @@ public class TemperatureConverter implements QuantityConverter {
             return value;
         }
 
-        BigDecimal celsius = value
-                .add(temperatureData.toCelsiusOffset(from))
-                .multiply(temperatureData.toCelsiusRate(from));
+        ConversionRate rate = rateRepository.findByCodes(from.getCode(), to.getCode())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Не найден коэффициент конвертации: "
+                                + from.getCode() + " -> " + to.getCode()));
 
-        return celsius
-                .multiply(temperatureData.fromCelsiusRate(to))
-                .add(temperatureData.fromCelsiusOffset(to))
+        return value.multiply(rate.multiplier())
+                .add(rate.offsetValue())
                 .setScale(10, RoundingMode.HALF_UP);
     }
 

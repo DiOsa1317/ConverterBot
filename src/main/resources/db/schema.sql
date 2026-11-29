@@ -15,3 +15,29 @@ CREATE TABLE IF NOT EXISTS conversion_history (
     result VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS conversion_units (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    category VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS conversion_rates (
+    from_unit_id BIGINT NOT NULL,
+    to_unit_id BIGINT NOT NULL,
+    multiplier DECIMAL(20, 10) NOT NULL,
+    offset_value DECIMAL(20, 10) NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (from_unit_id, to_unit_id),
+
+    CONSTRAINT fk_conversion_rates_from
+        FOREIGN KEY (from_unit_id) REFERENCES conversion_units(id),
+
+    CONSTRAINT fk_conversion_rates_to
+        FOREIGN KEY (to_unit_id) REFERENCES conversion_units(id),
+
+    CONSTRAINT chk_conversion_rates_multiplier
+        CHECK (multiplier <> 0)
+);
