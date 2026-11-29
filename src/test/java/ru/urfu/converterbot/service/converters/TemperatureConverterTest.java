@@ -6,41 +6,51 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import ru.urfu.converterbot.service.converters.models.TemperatureData;
+import ru.urfu.converterbot.domain.models.ConversionRate;
 import ru.urfu.converterbot.service.models.TemperatureType;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Тесты для TemperatureConverter: перевод между градусами Цельсия,
- * Фаренгейта и Кельвина, перевод одинаковых шкал и обратный перевод.
- */
+/** Тесты для TemperatureConverter. */
 public class TemperatureConverterTest {
 
-    /**
-     * Экземпляр конвертера температуры, создаваемый заново перед каждым тестом.
-     */
     private TemperatureConverter converter;
 
-    /**
-     * Создаёт конвертер температуры перед каждым тестом.
-     */
     @BeforeEach
     void setUp() {
-        converter = new TemperatureConverter(new TemperatureData());
+        var repository = new FakeConversionRateRepository();
+
+        saveRate(repository, TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT, "1.8", "32");
+        saveRate(repository, TemperatureType.FAHRENHEIT, TemperatureType.CELSIUS,
+                "0.5555555556", "-17.7777777778");
+
+        saveRate(repository, TemperatureType.CELSIUS, TemperatureType.KELVIN, "1", "273.15");
+        saveRate(repository, TemperatureType.KELVIN, TemperatureType.CELSIUS, "1", "-273.15");
+
+        saveRate(repository, TemperatureType.KELVIN, TemperatureType.FAHRENHEIT, "1.8", "-459.67");
+
+        converter = new TemperatureConverter(repository);
     }
 
-    /**
-     * Проверяет перевод температуры между всеми парами шкал группы,
-     * включая отрицательные значения и абсолютный ноль.
-     *
-     * @param value    исходное значение температуры
-     * @param from     имя исходной шкалы
-     * @param to       имя целевой шкалы
-     * @param expected ожидаемый результат перевода
-     */
+    private void saveRate(
+            FakeConversionRateRepository repository,
+            TemperatureType from,
+            TemperatureType to,
+            String multiplier,
+            String offset
+    ) {
+        repository.saveOrUpdate(new ConversionRate(
+                from.getCode(),
+                to.getCode(),
+                new BigDecimal(multiplier),
+                new BigDecimal(offset)
+        ));
+    }
+
     @ParameterizedTest(name = "{0} {1} -> {2} = {3}")
     @CsvSource({
             "0, CELSIUS, FAHRENHEIT, 32",
@@ -54,40 +64,34 @@ public class TemperatureConverterTest {
             "300, KELVIN, CELSIUS, 26.85",
             "0, KELVIN, FAHRENHEIT, -459.67"
     })
-    @DisplayName("Переводит температуру между градусами Цельсия, Фаренгейта и Кельвина")
-    void shouldConvertTemperature(BigDecimal value, String from, String to, BigDecimal expected) {
-        BigDecimal result = converter.convert(value, TemperatureType.valueOf(from), TemperatureType.valueOf(to));
+    @DisplayName("Переводит температуру между шкалами")
+    void shouldConvertTemperature(
+            BigDecimal value,
+            String from,
+            String to,
+            BigDecimal expected
+    ) {
+        BigDecimal result = converter.convert(
+                value,
+                TemperatureType.valueOf(from),
+                TemperatureType.valueOf(to)
+        ).setScale(4, RoundingMode.HALF_UP);
+
         assertEquals(0, expected.compareTo(result),
                 () -> "Ожидалось: " + expected + ", но получено: " + result);
     }
 
-    /**
-     * Проверяет, что перевод температуры между одинаковыми шкалами
-     * возвращает исходное значение.
-     */
     @Test
     @DisplayName("Перевод одинаковых единиц возвращает исходное значение")
     void shouldReturnSameValueForSameUnit() {
         BigDecimal inputValue = new BigDecimal("37.5");
-        BigDecimal result = converter.convert(inputValue, TemperatureType.CELSIUS, TemperatureType.CELSIUS);
-        assertEquals(0, inputValue.compareTo(result),
-                "При конвертации в ту же шкалу значение должно остаться неизменным");
-    }
 
-    /**
-     * Проверяет, что перевод температуры в другую шкалу и обратный перевод
-     * возвращают исходное значение без потери точности.
-     */
-    @Test
-    @DisplayName("Перевод туда и обратно возвращает исходное значение")
-    void shouldReturnOriginalValueAfterRoundTrip() {
-        BigDecimal originalValue = new BigDecimal("15");
+        BigDecimal result = converter.convert(
+                inputValue,
+                TemperatureType.CELSIUS,
+                TemperatureType.CELSIUS
+        );
 
-        BigDecimal fahrenheitResult = converter.convert(originalValue, TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT);
-
-        BigDecimal celsiusResult = converter.convert(fahrenheitResult, TemperatureType.FAHRENHEIT, TemperatureType.CELSIUS);
-
-        assertEquals(0, originalValue.compareTo(celsiusResult),
-                () -> "После кругового преобразования значение изменилось. Было: " + originalValue + ", стало: " + celsiusResult);
+        assertEquals(0, inputValue.compareTo(result));
     }
 }

@@ -11,19 +11,30 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
+/**
+ * Инициализирует справочник стандартных единиц измерения
+ * и коэффициенты конвертации в базе данных.
+ *
+ * <p>При запуске приложения добавляет отсутствующие единицы
+ * и стандартные коэффициенты. Для валют существующие курсы
+ * не перезаписываются, чтобы не затирать данные,
+ * полученные от внешнего API.</p>
+ */
 public class StandardConversionDataInitializer {
 
     private static final int SCALE = 10;
     private static final RoundingMode ROUNDING = RoundingMode.HALF_UP;
 
-    private static final List<String> CURRENCY_CODES =
-            List.of("RUB", "EUR", "USD", "CNY", "KZT");
-
     private final ConversionUnitRepository unitRepository;
     private final ConversionRateRepository rateRepository;
 
+    /**
+     * Создаёт инициализатор стандартных данных.
+     *
+     * @param unitRepository репозиторий единиц измерения
+     * @param rateRepository репозиторий коэффициентов конвертации
+     */
     public StandardConversionDataInitializer(
             ConversionUnitRepository unitRepository,
             ConversionRateRepository rateRepository
@@ -32,6 +43,10 @@ public class StandardConversionDataInitializer {
         this.rateRepository = rateRepository;
     }
 
+    /**
+     * Выполняет инициализацию всех стандартных единиц
+     * и коэффициентов конвертации.
+     */
     public void initialize() {
         initializeUnits();
         initializeLengthRates();
@@ -40,6 +55,11 @@ public class StandardConversionDataInitializer {
         initializeCurrencyRates();
     }
 
+    /**
+     * Добавляет в базу отсутствующие стандартные единицы измерения.
+     *
+     * <p>Уже существующие единицы не изменяются.</p>
+     */
     private void initializeUnits() {
         List<ConversionUnit> units = List.of(
                 new ConversionUnit(0, "RUB", "Российский рубль", "CURRENCY"),
@@ -74,6 +94,11 @@ public class StandardConversionDataInitializer {
         }
     }
 
+    /**
+     * Инициализирует коэффициенты конвертации единиц длины.
+     *
+     * <p>Базовая единица — метр.</p>
+     */
     private void initializeLengthRates() {
         Map<String, BigDecimal> factors = new LinkedHashMap<>();
 
@@ -86,6 +111,11 @@ public class StandardConversionDataInitializer {
         saveLinearRates(factors);
     }
 
+    /**
+     * Инициализирует коэффициенты конвертации единиц массы.
+     *
+     * <p>Базовая единица — килограмм.</p>
+     */
     private void initializeWeightRates() {
         Map<String, BigDecimal> factors = new LinkedHashMap<>();
 
@@ -97,6 +127,13 @@ public class StandardConversionDataInitializer {
         saveLinearRates(factors);
     }
 
+    /**
+     * Формирует коэффициенты для всех пар единиц,
+     * представленных через общую базовую единицу.
+     *
+     * @param factors коэффициенты перевода каждой единицы
+     *                в базовую единицу
+     */
     private void saveLinearRates(Map<String, BigDecimal> factors) {
         List<ConversionRate> rates = new ArrayList<>();
 
@@ -117,6 +154,13 @@ public class StandardConversionDataInitializer {
         saveRates(rates);
     }
 
+    /**
+     * Инициализирует коэффициенты конвертации температур.
+     *
+     * <p>Для температур используются множитель и смещение,
+     * поскольку преобразование не является обычным
+     * умножением на коэффициент.</p>
+     */
     private void initializeTemperatureRates() {
         List<ConversionRate> rates = List.of(
                 rate("°C", "°C", "1", "0"),
@@ -135,17 +179,14 @@ public class StandardConversionDataInitializer {
         saveRates(rates);
     }
 
+    /**
+     * Инициализирует начальные курсы валют.
+     *
+     * <p>Для каждой валютной пары проверяет наличие коэффициента
+     * в базе. Добавляет только отсутствующие пары, не изменяя
+     * существующие курсы, в том числе обновлённые через API.</p>
+     */
     private void initializeCurrencyRates() {
-        Set<String> existingCurrencyCodes = rateRepository.findAll()
-                .stream()
-                .map(ConversionRate::fromCode)
-                .filter(CURRENCY_CODES::contains)
-                .collect(java.util.stream.Collectors.toSet());
-
-        if (!existingCurrencyCodes.isEmpty()) {
-            return;
-        }
-
         Map<String, BigDecimal> rubRates = new LinkedHashMap<>();
 
         rubRates.put("RUB", bd("1"));
@@ -154,14 +195,18 @@ public class StandardConversionDataInitializer {
         rubRates.put("CNY", bd("12.5355"));
         rubRates.put("KZT", bd("1.91"));
 
-        List<ConversionRate> rates = new ArrayList<>();
+        List<ConversionRate> missingRates = new ArrayList<>();
 
         for (var from : rubRates.entrySet()) {
             for (var to : rubRates.entrySet()) {
+                if (rateRepository.findByCodes(from.getKey(), to.getKey()).isPresent()) {
+                    continue;
+                }
+
                 BigDecimal multiplier = from.getValue()
                         .divide(to.getValue(), SCALE, ROUNDING);
 
-                rates.add(new ConversionRate(
+                missingRates.add(new ConversionRate(
                         from.getKey(),
                         to.getKey(),
                         multiplier,
@@ -170,9 +215,17 @@ public class StandardConversionDataInitializer {
             }
         }
 
-        saveRates(rates);
+        if (!missingRates.isEmpty()) {
+            saveRates(missingRates);
+        }
     }
 
+    /**
+     * Сохраняет список коэффициентов конвертации.
+     *
+     * @param rates список коэффициентов
+     * @throws IllegalStateException если сохранить коэффициенты не удалось
+     */
     private void saveRates(List<ConversionRate> rates) {
         if (!rateRepository.saveAll(rates)) {
             throw new IllegalStateException(
@@ -181,6 +234,15 @@ public class StandardConversionDataInitializer {
         }
     }
 
+    /**
+     * Создаёт коэффициент конвертации из строковых значений.
+     *
+     * @param from исходная единица
+     * @param to целевая единица
+     * @param multiplier множитель
+     * @param offset смещение
+     * @return коэффициент конвертации
+     */
     private ConversionRate rate(
             String from,
             String to,
@@ -195,6 +257,12 @@ public class StandardConversionDataInitializer {
         );
     }
 
+    /**
+     * Преобразует строковое представление числа в BigDecimal.
+     *
+     * @param value строковое значение числа
+     * @return число в формате BigDecimal
+     */
     private BigDecimal bd(String value) {
         return new BigDecimal(value);
     }
