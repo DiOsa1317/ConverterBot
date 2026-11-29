@@ -11,7 +11,6 @@ import ru.urfu.converterbot.db.repository.ConversionUnitRepositoryImpl;
 import ru.urfu.converterbot.db.repository.ConversionRateRepositoryImpl;
 import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
-import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
 import ru.urfu.converterbot.db.StandardConversionDataInitializer;
 
