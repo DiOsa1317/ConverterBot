@@ -3,21 +3,17 @@ package ru.urfu.converterbot.db;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- *  Конфигурация подключения к встроенной БД H2.
- * */
-public class DatabaseConfig {
-    private static final String JDBC_URL = "jdbc:h2:./converterbot";
-    private static final String JDBC_USER = "converter";
-    private static final String JDBC_PASSWORD = "";
+ * Инициализатор базы данных.
+ */
+public class DatabaseInitializer {
 
-    /** Подключается к базе данных */
-    public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASSWORD);
+    private final DatabaseConnection databaseConnection;
+
+    public DatabaseInitializer(DatabaseConnection databaseConnection) {
+        this.databaseConnection = databaseConnection;
     }
 
     /**
@@ -26,7 +22,7 @@ public class DatabaseConfig {
     public void initSchema() throws SQLException {
         String schema = loadSchema();
 
-        try (var connection = getConnection();
+        try (var connection = databaseConnection.getConnection();
              var statement = connection.createStatement()) {
 
             for (String sql : schema.split(";")) {
@@ -47,6 +43,7 @@ public class DatabaseConfig {
             }
 
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+
         } catch (IOException e) {
             throw new SQLException("Не удалось прочитать SQL-схему", e);
         }

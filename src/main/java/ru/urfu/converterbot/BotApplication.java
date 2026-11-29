@@ -2,7 +2,15 @@ package ru.urfu.converterbot;
 
 import org.jetbrains.annotations.NotNull;
 import ru.urfu.converterbot.bots.TelegramBot;
-import ru.urfu.converterbot.db.DatabaseConfig;
+
+import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.DatabaseInitializer;
+import ru.urfu.converterbot.db.repository.ConversionHistoryRepositoryImpl;
+import ru.urfu.converterbot.db.repository.CustomConversionRepositoryImpl;
+import ru.urfu.converterbot.db.repository.ConversionUnitRepositoryImpl;
+import ru.urfu.converterbot.db.repository.ConversionRateRepositoryImpl;
+import ru.urfu.converterbot.db.StandardConversionDataInitializer;
+
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.renderers.TelegramKeyboardRenderer;
 import ru.urfu.converterbot.keyboard.service.ConversionStateService;
@@ -19,8 +27,6 @@ import ru.urfu.converterbot.service.converters.models.CurrencyData;
 import ru.urfu.converterbot.service.converters.models.LengthData;
 import ru.urfu.converterbot.service.converters.models.TemperatureData;
 import ru.urfu.converterbot.service.converters.models.WeightData;
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepositoryImp;
-import ru.urfu.converterbot.service.repository.CustomConversionRepositoryImp;
 
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
@@ -51,10 +57,22 @@ public class BotApplication {
             logger.info("Конфигурация успешно загружена");
 
             var botMessageFormatter = new BotMessageFormatter();
-            var dbConfig = new DatabaseConfig();
-            dbConfig.initSchema();
-            var customConversionRepository = new CustomConversionRepositoryImp(dbConfig);
-            var historyRepository = new ConversionHistoryRepositoryImp(dbConfig);
+            var dbConnection = new DatabaseConnection();
+            var dbInitializer =
+                    new DatabaseInitializer(dbConnection);
+            dbInitializer.initSchema();
+            var unitRepository =
+                    new ConversionUnitRepositoryImpl(dbConnection);
+
+            var rateRepository =
+                    new ConversionRateRepositoryImpl(dbConnection);
+
+            var standardDataInitializer =
+                    new StandardConversionDataInitializer(unitRepository, rateRepository);
+
+            standardDataInitializer.initialize();
+            var customConversionRepository = new CustomConversionRepositoryImpl(dbConnection);
+            var historyRepository = new ConversionHistoryRepositoryImpl(dbConnection);
             var botService = getBotService(botMessageFormatter, customConversionRepository, historyRepository);
 
             var keyBotToken = config.getProperty(configuration.keyBotToken());
@@ -82,8 +100,8 @@ public class BotApplication {
      * @param historyRepository источник информации о переводах
      */
     private @NotNull BotService getBotService(MessageFormatter messageFormatter,
-                                              CustomConversionRepositoryImp customConversionRepository,
-                                              ConversionHistoryRepositoryImp historyRepository) {
+                                              CustomConversionRepositoryImpl customConversionRepository,
+                                              ConversionHistoryRepositoryImpl historyRepository) {
         var parser = new ClientInputParser(customConversionRepository);
         var lengthConverter = new LengthConverter(new LengthData());
         var weightConverter = new WeightConverter(new WeightData());

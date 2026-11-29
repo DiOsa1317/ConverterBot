@@ -1,8 +1,10 @@
-package ru.urfu.converterbot.service.repository;
+package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConfig;
+import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.SqlExecutor;
+import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.service.models.CustomConversion;
 
 import java.math.BigDecimal;
@@ -14,18 +16,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**Класс, отвечающий за доступ к данным о кастомных переводах*/
-public class CustomConversionRepositoryImp implements CustomConversionRepository {
+public class CustomConversionRepositoryImpl implements CustomConversionRepository {
 
     private static final Logger logger =
-            LoggerFactory.getLogger(CustomConversionRepositoryImp.class);
+            LoggerFactory.getLogger(CustomConversionRepositoryImpl.class);
 
-    private final DatabaseConfig dbConfig;
+    private final DatabaseConnection dbConnection;
 
     /** Конструктор
-     * @param dbConfig - связь с базой данных
+     * @param dbConnection - связь с базой данных
      * */
-    public CustomConversionRepositoryImp(DatabaseConfig dbConfig) {
-        this.dbConfig = dbConfig;
+    public CustomConversionRepositoryImpl(DatabaseConnection dbConnection) {
+        this.dbConnection = dbConnection;
     }
 
     @Override 
@@ -41,7 +43,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            boolean exists = SqlExecutor.execute(dbConfig, checkSql, statement -> {
+            boolean exists = SqlExecutor.execute(dbConnection, checkSql, statement -> {
                 bindCheck(statement, conversion);
                 return statement.executeQuery().next();
             });
@@ -50,7 +52,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 throw new SQLException("Такой перевод уже существует");
             }
 
-            return SqlExecutor.execute(dbConfig, insertSql, statement -> {
+            return SqlExecutor.execute(dbConnection, insertSql, statement -> {
                 bindSave(statement, conversion);
                 return statement.executeUpdate() > 0;
             });
@@ -74,7 +76,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, statement -> {
                 bindFind(statement, chatId, from, to);
 
                 var resultSet = statement.executeQuery();
@@ -104,7 +106,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, statement -> {
                 statement.setLong(1, chatId);
 
                 var resultSet = statement.executeQuery();
@@ -130,7 +132,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, statement -> {
                 bindDelete(statement, chatId, from, to);
                 return statement.executeUpdate() > 0;
             });
@@ -153,7 +155,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, updateSql, statement -> {
+            return SqlExecutor.execute(dbConnection, updateSql, statement -> {
                 bindUpdate(statement, chatId, from, to, rate);
                 return statement.executeUpdate() > 0;
             });
@@ -180,7 +182,7 @@ public class CustomConversionRepositoryImp implements CustomConversionRepository
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, statement -> {
                 statement.setLong(1, chatId);
                 statement.setLong(2, chatId);
 

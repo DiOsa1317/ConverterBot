@@ -21,8 +21,6 @@ import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepos
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.math.BigDecimal;
-
 /**
  * Тесты для ConverterService
  */

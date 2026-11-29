@@ -3,7 +3,6 @@ package ru.urfu.converterbot.service.converters;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import ru.urfu.converterbot.service.converters.models.CurrencyData;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.CustomConversion;
 import ru.urfu.converterbot.service.models.CustomQuantityType;

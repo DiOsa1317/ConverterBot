@@ -1,14 +1,14 @@
 package ru.urfu.converterbot.service.models.fakeClasses;
 
+import ru.urfu.converterbot.db.repository.ConversionHistoryRepositoryImpl;
 import ru.urfu.converterbot.service.models.ConversionHistory;
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepositoryImp;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-public class FakeConversionHistoryRepository extends ConversionHistoryRepositoryImp {
+public class FakeConversionHistoryRepository extends ConversionHistoryRepositoryImpl {
 
     private final List<ConversionHistory> history = new ArrayList<>();
 

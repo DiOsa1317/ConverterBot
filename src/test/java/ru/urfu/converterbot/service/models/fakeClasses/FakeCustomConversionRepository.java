@@ -1,17 +1,17 @@
 package ru.urfu.converterbot.service.models.fakeClasses;
 
+import ru.urfu.converterbot.db.repository.CustomConversionRepositoryImpl;
 import ru.urfu.converterbot.service.models.CustomConversion;
-import ru.urfu.converterbot.service.repository.CustomConversionRepositoryImp;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Заглушка {@link CustomConversionRepositoryImp} для тестов.
+ * Заглушка {@link CustomConversionRepositoryImpl} для тестов.
  * Все методы бесполезны (no-op), не хранят ничего.
  */
-public class FakeCustomConversionRepository extends CustomConversionRepositoryImp {
+public class FakeCustomConversionRepository extends CustomConversionRepositoryImpl {
     private final List<CustomConversion> conversions = new ArrayList<>();
 
     public FakeCustomConversionRepository() {
