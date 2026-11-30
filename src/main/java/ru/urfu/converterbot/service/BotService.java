@@ -68,14 +68,6 @@ public class BotService implements BotResponseProcessor {
         this.historyRepository = historyRepository;
     }
 
-    /**
-     * Обрабатывает входящее текстовое сообщение и возвращает ответ бота.
-     *
-     * @param chatId идентификатор чата пользователя
-     * @param messageText текст сообщения от пользователя; может быть {@code null}
-     * @return отформатированная строка ответа для отправки пользователю
-     * @throws InvalidUserInputException если запрос на конвертацию не удалось распознать
-     */
     @Override
     public String processBotResponse(long chatId, @Nullable String messageText) {
         try {
