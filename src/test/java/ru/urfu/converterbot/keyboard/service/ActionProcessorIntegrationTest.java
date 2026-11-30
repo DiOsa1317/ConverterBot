@@ -117,8 +117,12 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
 
         var reply = actionProcessor.handle(1L, "HISTORY");
 
-        assertTrue(reply.text().contains("10 USD to RUB"));
-        assertTrue(reply.text().contains("10.0000 USD = 843.4140 RUB"));
+        var historyEntry = historyRepository.findPage(1L, 5, 0).get(0);
+        var formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
+        var expectedHistory = "Ваша история переводов (страница 1 из 1):\n\n" +
+                "1. 10 USD to RUB → 10.0000 USD = 843.4140 RUB   (" +
+                historyEntry.createdAt().format(formatter) + ")\n";
+        assertEquals(expectedHistory, reply.text());
     }
 
     /**

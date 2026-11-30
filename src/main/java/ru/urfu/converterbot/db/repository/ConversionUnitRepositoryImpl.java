@@ -25,12 +25,6 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
         this.dbConnection = dbConnection;
     }
 
-    /**
-     * Ищет единицу измерения по коду.
-     *
-     * @param code код единицы измерения
-     * @return найденная единица или пустой Optional
-     */
     @Override
     public Optional<ConversionUnit> findByCode(String code) {
         String sql = """
@@ -57,11 +51,6 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
         }
     }
 
-    /**
-     * Возвращает все единицы измерения, отсортированные по категории и коду.
-     *
-     * @return список единиц измерения
-     */
     @Override
     public List<ConversionUnit> findAll() {
         String sql = """
@@ -88,12 +77,6 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
         }
     }
 
-    /**
-     * Сохраняет новую единицу измерения.
-     *
-     * @param unit единица измерения
-     * @return true, если сохранение прошло успешно
-     */
     @Override
     public boolean save(ConversionUnit unit) {
         String sql = """

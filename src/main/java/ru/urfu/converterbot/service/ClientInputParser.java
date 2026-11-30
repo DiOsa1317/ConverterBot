@@ -24,14 +24,6 @@ public class ClientInputParser implements Parser {
         this.customConversionRepository = customConversionRepository;
     }
 
-    /**
-     * Разбирает сообщение формата «число единица to единица».
-     *
-     * @param message сообщение пользователя
-     * @param chatId идентификатор чата
-     * @return запрос на конвертацию
-     * @throws InvalidUserInputException если сообщение имеет неверный формат
-     */
     @Override
     public ConversionRequest parse(@NotNull String message, long chatId)
             throws InvalidUserInputException {
