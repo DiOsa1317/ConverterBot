@@ -25,7 +25,7 @@ public class CurrencyConverterTest {
 
         saveRate(repository, CurrencyType.USD, CurrencyType.RUB, "84.3414");
         saveRate(repository, CurrencyType.RUB, CurrencyType.USD,
-                BigDecimal.ONE.divide(new BigDecimal("84.3414"), 10, RoundingMode.HALF_UP)
+                BigDecimal.ONE.divide(new BigDecimal("84.3414"), 20, RoundingMode.HALF_UP)
                         .toPlainString());
 
         saveRate(repository, CurrencyType.USD, CurrencyType.KZT, "44.1578010471");
