@@ -73,12 +73,14 @@ public class BotApplication {
             standardDataInitializer.initialize();
             var customConversionRepository = new CustomConversionRepositoryImpl(dbConnection);
             var historyRepository = new ConversionHistoryRepositoryImpl(dbConnection);
+            var customConverter = new CustomConverter(customConversionRepository);
             var botService = getBotService(
                         botMessageFormatter, 
                         customConversionRepository, 
                         historyRepository, 
                         rateRepository,
-                        unitRepository
+                        unitRepository,
+                        customConverter
                 );
 
             var keyBotToken = config.getProperty(configuration.keyBotToken());
@@ -87,7 +89,7 @@ public class BotApplication {
             var keyboardFactory = new KeyboardFactory(unitRepository);
             var renderer = new TelegramKeyboardRenderer();
             var textProcessor = new TextProcessor(stateService, keyboardFactory, botService,
-                    botMessageFormatter, customConversionRepository, historyRepository, unitRepository);
+                    botMessageFormatter, customConversionRepository, historyRepository, unitRepository, customConverter);
             var actionProcessor = new ActionProcessor(stateService, keyboardFactory,
                     botService, customConversionRepository, historyRepository, unitRepository);
             var telegramBot = new TelegramBot(keyBotToken, keyBotUsername, textProcessor, actionProcessor, renderer);
@@ -109,7 +111,8 @@ public class BotApplication {
                                               CustomConversionRepository customConversionRepository,
                                               ConversionHistoryRepository historyRepository,
                                               ConversionRateRepository rateRepository,
-                                              ConversionUnitRepository unitRepository) {
+                                              ConversionUnitRepository unitRepository,
+                                              CustomConverter customConverter) {
         var parser = new ClientInputParser(unitRepository);
         var currencyRateService = new CurrencyRateService(unitRepository, rateRepository);
         var lengthConverter = new LengthConverter(rateRepository, unitRepository);
@@ -119,7 +122,6 @@ public class BotApplication {
                 currencyRateService::lastUpdated,
                 unitRepository
         );
-        var customConverter = new CustomConverter(customConversionRepository);
         var temperatureConverter = new TemperatureConverter(rateRepository, unitRepository);
         currencyRateService.start();
 

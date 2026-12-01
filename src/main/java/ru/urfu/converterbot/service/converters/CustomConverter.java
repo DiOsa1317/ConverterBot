@@ -41,13 +41,12 @@ public class CustomConverter implements QuantityConverter {
         var conv = conversionRepository.findByChatIdFromAndAndTo(
                 chatId, from.id(), to.id());
         if (conv.isPresent()) {
-            return value.multiply(conv.get().rate())
-                    .setScale(10, RoundingMode.HALF_UP);
+            return value.multiply(conv.get().rate()).setScale(4, RoundingMode.HALF_UP);
         }
         var reverse = conversionRepository.findByChatIdFromAndAndTo(
                 chatId, to.id(), from.id());
         if (reverse.isPresent()) {
-            return value.divide(reverse.get().rate(), 10, RoundingMode.HALF_UP);
+            return value.divide(reverse.get().rate(), 4, RoundingMode.HALF_UP);
         }
         throw new InvalidUserInputException(
                 from.name() + " to " + to.name(),

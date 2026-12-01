@@ -1,7 +1,6 @@
 package ru.urfu.converterbot.keyboard.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.List;
@@ -21,6 +20,8 @@ import ru.urfu.converterbot.keyboard.models.ChatContextBuilder;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotResponseProcessor;
 import ru.urfu.converterbot.service.MessageFormatter;
+import ru.urfu.converterbot.service.converters.CustomConverter;
+import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 
 /**
  * Обработчик текстовых сообщений пользователя
@@ -60,6 +61,8 @@ public class TextProcessor implements MessageProcessor {
     private final ConversionHistoryRepository historyRepository;
     private final ConversionUnitRepository unitRepository;
 
+    private final CustomConverter customConverter;
+
     /**
      * Создаёт сервис диалога.
      *
@@ -73,7 +76,8 @@ public class TextProcessor implements MessageProcessor {
                          @NotNull MessageFormatter messageFormatter,
                          @NotNull CustomConversionRepository customConversionRepository,
                          @NotNull ConversionHistoryRepository historyRepository,
-                         @NotNull ConversionUnitRepository unitRepository) {
+                         @NotNull ConversionUnitRepository unitRepository,
+                         @NotNull CustomConverter customConverter) {
         this.stateService = stateService;
         this.keyboardFactory = keyboardFactory;
         this.processor = processor;
@@ -81,6 +85,7 @@ public class TextProcessor implements MessageProcessor {
         this.customConversionRepository = customConversionRepository;
         this.historyRepository = historyRepository;
         this.unitRepository = unitRepository;
+        this.customConverter = customConverter;
     }
 
     @Override
@@ -305,16 +310,11 @@ public class TextProcessor implements MessageProcessor {
         }
 
         BigDecimal result;
-        var conv = customConversionRepository.findByChatIdFromAndAndTo(chatId, fromId, toId);
-        if (conv.isPresent()) {
-            result = value.multiply(conv.get().rate()).setScale(4, RoundingMode.HALF_UP);
-        } else {
-            var reverse = customConversionRepository.findByChatIdFromAndAndTo(chatId, toId, fromId);
-            if (!reverse.isPresent()) {
-                return new BotReply("Нет прямого курса между " + from.get().name() + " и "
-                        + to.get().name() + ".", keyboardFactory.createMainMenu());
-            }
-            result = value.divide(reverse.get().rate(), 4, RoundingMode.HALF_UP);
+        try {
+            result = customConverter.convert(value, from.get(), to.get());
+        } catch (InvalidUserInputException e) {
+            return new BotReply("Нет прямого курса между " + from.get().name() + " и "
+                    + to.get().name() + ".", keyboardFactory.createMainMenu());
         }
 
         var formatted = value + " " + from.get().name() + " = " + result + " " + to.get().name();
