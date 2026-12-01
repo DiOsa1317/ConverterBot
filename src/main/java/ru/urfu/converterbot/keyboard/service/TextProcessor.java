@@ -171,7 +171,7 @@ public class TextProcessor implements MessageProcessor {
         }
         stateService.updateContext(chatId,
                 new ChatContext(State.AWAITING_CUSTOM_TO, null, from, null, null));
-        return new BotReply("Отлично. Теперь укаэжите целевую единицу (например, calorie).");
+        return new BotReply("Отлично. Теперь укажите целевую единицу (например, calorie).");
     }
 
     private BotReply handleCustomTo(long chatId, ChatContext context, String text) {
