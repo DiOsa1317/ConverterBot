@@ -3,8 +3,8 @@ package ru.urfu.converterbot.service;
 import java.math.BigDecimal;
 import java.util.Map;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.ConversionRequest;
-import ru.urfu.converterbot.service.models.QuantityType;
 
 import java.time.LocalDateTime;
 
@@ -53,7 +53,7 @@ public interface MessageFormatter {
      * @param rates сколько единиц содержится в одной базовой
      * @return текст справки
      */
-    String rates(String title, QuantityType baseUnit, Map<QuantityType, BigDecimal> rates);
+    String rates(String title, ConversionUnit baseUnit, Map<ConversionUnit, BigDecimal> rates);
 
     /**
      * Формирует текст с результатом.
@@ -72,6 +72,6 @@ public interface MessageFormatter {
      * @param lastUpdated время последнего обновления курсов
      * @return текст справки
      */
-    String currencyRates(QuantityType baseUnit, Map<QuantityType, BigDecimal> rates,
+    String currencyRates(ConversionUnit baseUnit, Map<ConversionUnit, BigDecimal> rates,
                          LocalDateTime lastUpdated);
 }

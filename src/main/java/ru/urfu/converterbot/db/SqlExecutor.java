@@ -1,10 +1,11 @@
 package ru.urfu.converterbot.db;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 /**
- * Утилита для выполнения SQL-запросов с try-with-resources.
+ * Утилита для выполнения SQL-запросов.
  */
 public final class SqlExecutor {
 
@@ -12,31 +13,45 @@ public final class SqlExecutor {
     }
 
     /**
-     * Функциональный интерфейс для действия над подготовленным оператором.
-     * Позволяет пробрасывать {@link SQLException} из лямбды.
+     * Функция выполнения SQL-запроса.
      *
      * @param <T> тип результата
      */
     @FunctionalInterface
     public interface SqlFunction<T> {
-        T apply(PreparedStatement statement) throws SQLException;
+
+        /**
+         * Выполняет действие с подключением и подготовленным запросом.
+         *
+         * @param connection подключение к базе данных
+         * @param statement подготовленный SQL-запрос
+         * @return результат выполнения
+         * @throws SQLException при ошибке SQL
+         */
+        T apply(Connection connection, PreparedStatement statement)
+                throws SQLException;
     }
 
     /**
-     * Выполняет запрос, создавая соединение и подготовленный оператор.
+     * Выполняет SQL-запрос и закрывает использованные ресурсы.
      *
-     * @param dbConfig связь с базой данных
-     * @param sql      текст запроса
-     * @param action   действие над подготовленным оператором
-     * @param <T>      тип результата
-     * @return результат действия
-     * @throws SQLException при ошибке доступа к БД
+     * @param dbConnection источник подключений к базе данных
+     * @param sql SQL-запрос
+     * @param action действие над подключением и запросом
+     * @param <T> тип результата
+     * @return результат выполнения действия
+     * @throws SQLException при ошибке SQL
      */
-    public static <T> T execute(DatabaseConnection dbConnection, String sql, SqlFunction<T> action)
-            throws SQLException {
-        try (var connection = dbConnection.getConnection();
-             var statement = connection.prepareStatement(sql)) {
-            return action.apply(statement);
+    public static <T> T execute(
+            DatabaseConnection dbConnection,
+            String sql,
+            SqlFunction<T> action
+    ) throws SQLException {
+
+        try (Connection connection = dbConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            return action.apply(connection, statement);
         }
     }
 }

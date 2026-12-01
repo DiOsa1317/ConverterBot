@@ -2,7 +2,7 @@ package ru.urfu.converterbot.db.repository;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseTestBase;
-import ru.urfu.converterbot.service.models.ConversionHistory;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
 
 import java.util.List;
 

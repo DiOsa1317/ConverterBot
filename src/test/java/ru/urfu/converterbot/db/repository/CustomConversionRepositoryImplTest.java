@@ -2,7 +2,7 @@ package ru.urfu.converterbot.db.repository;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseTestBase;
-import ru.urfu.converterbot.service.models.CustomConversion;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 
 import java.math.BigDecimal;
 import java.util.List;

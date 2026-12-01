@@ -2,10 +2,11 @@ package ru.urfu.converterbot.keyboard.service;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.IntegrationTestBase;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
-import ru.urfu.converterbot.service.models.ConversionHistory;
-import ru.urfu.converterbot.service.models.CustomConversion;
+
 import java.time.format.DateTimeFormatter;
 
 import java.math.BigDecimal;

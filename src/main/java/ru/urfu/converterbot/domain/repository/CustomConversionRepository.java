@@ -1,10 +1,10 @@
 package ru.urfu.converterbot.domain.repository;
 
-import ru.urfu.converterbot.service.models.CustomConversion;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+
+import ru.urfu.converterbot.domain.models.CustomConversion;
 
 public interface CustomConversionRepository {
     /**
@@ -24,7 +24,7 @@ public interface CustomConversionRepository {
      * @return найденный перевод или Optional.empty() при отсутствии или ошибке
      */
     Optional<CustomConversion> findByChatIdFromAndAndTo(
-            long chatId, String from, String to
+            long chatId, long from, long to
     );
 
     /**
@@ -44,7 +44,7 @@ public interface CustomConversionRepository {
      * @return true, если перевод удалён
      */
     boolean deleteByChatIdAndFromAndTo(
-            long chatId, String from, String to
+            long chatId, long from, long to
     );
 
     /**
@@ -57,7 +57,7 @@ public interface CustomConversionRepository {
      * @return true, если перевод удалён
      */
     boolean updateCustomConversion(
-            long chatId, String from, String to, BigDecimal rate
+            long chatId, long from, long to, BigDecimal rate
     );
 
     /**

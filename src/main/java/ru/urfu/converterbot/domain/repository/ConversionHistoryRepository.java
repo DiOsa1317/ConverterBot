@@ -1,8 +1,8 @@
 package ru.urfu.converterbot.domain.repository;
 
-import ru.urfu.converterbot.service.models.ConversionHistory;
-
 import java.util.List;
+
+import ru.urfu.converterbot.domain.models.ConversionHistory;
 
 
 public interface ConversionHistoryRepository {

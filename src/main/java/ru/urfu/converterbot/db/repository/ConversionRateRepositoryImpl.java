@@ -39,7 +39,7 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
                 statement.setString(1, fromCode);
                 statement.setString(2, toCode);
 
@@ -74,7 +74,7 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, statement -> {
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
                 List<ConversionRate> rates = new ArrayList<>();
 
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -110,26 +110,28 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 )
                 """;
 
-        try (var connection = dbConnection.getConnection()) {
-            connection.setAutoCommit(false);
+        try {
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+                connection.setAutoCommit(false);
 
-            try (var statement = connection.prepareStatement(sql)) {
-                for (ConversionRate rate : rates) {
-                    statement.setString(1, rate.fromCode());
-                    statement.setString(2, rate.toCode());
-                    statement.setBigDecimal(3, rate.multiplier());
-                    statement.setBigDecimal(4, rate.offsetValue());
+                try {
+                    for (ConversionRate rate : rates) {
+                        statement.setString(1, rate.fromCode());
+                        statement.setString(2, rate.toCode());
+                        statement.setBigDecimal(3, rate.multiplier());
+                        statement.setBigDecimal(4, rate.offsetValue());
 
-                    statement.executeUpdate();
+                        statement.executeUpdate();
+                    }
+
+                    connection.commit();
+                    return true;
+
+                } catch (SQLException exception) {
+                    connection.rollback();
+                    throw exception;
                 }
-
-                connection.commit();
-                return true;
-
-            } catch (SQLException exception) {
-                connection.rollback();
-                throw exception;
-            }
+            });
 
         } catch (SQLException exception) {
             logger.error("Не удалось сохранить коэффициенты конвертации", exception);

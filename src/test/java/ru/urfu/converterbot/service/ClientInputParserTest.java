@@ -1,10 +1,10 @@
 package ru.urfu.converterbot.service;
 
+import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.TemperatureType;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 import ru.urfu.converterbot.service.models.CurrencyType;
-import ru.urfu.converterbot.service.models.CustomConversion;
 import ru.urfu.converterbot.service.models.CustomQuantityType;
 
 import org.junit.jupiter.api.BeforeEach;

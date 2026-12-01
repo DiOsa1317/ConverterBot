@@ -1,6 +1,8 @@
 package ru.urfu.converterbot.service.models;
 
 import java.math.BigDecimal;
+
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 
 /**
@@ -12,10 +14,10 @@ public class ConversionRequest {
     private final BigDecimal value;
 
     /** Единица измерения, из которой переводим. */
-    private final QuantityType from;
+    private final ConversionUnit from;
 
     /** Единица измерения, в которую переводим. */
-    private final QuantityType to;
+    private final ConversionUnit to;
 
     /**
      * Создаёт запрос, проверяя, что единицы принадлежат одной группе величин.
@@ -25,9 +27,9 @@ public class ConversionRequest {
      * @param to целевая единица
      * @throws InvalidUserInputException если единицы принадлежат разным группам
      */
-    public ConversionRequest(BigDecimal value, QuantityType from, QuantityType to)
+    public ConversionRequest(BigDecimal value, ConversionUnit from, ConversionUnit to)
             throws InvalidUserInputException {
-        if (!(from instanceof CustomQuantityType && to instanceof CustomQuantityType)) {
+        if (!(!from.category().equalsIgnoreCase(to.category()))) {
             if (from.getClass() != to.getClass()) {
                 throw new InvalidUserInputException(from + " to " + to,
                         "Нельзя перевести " + from + " в " + to + ": это разные группы величин.");
@@ -42,10 +44,10 @@ public class ConversionRequest {
     public BigDecimal value() { return value; }
 
     /** @return исходная единица */
-    public QuantityType from() { return from; }
+    public ConversionUnit from() { return from; }
 
     /** @return целевая единица */
-    public QuantityType to() { return to; }
+    public ConversionUnit to() { return to; }
 
     @Override
     public String toString() {

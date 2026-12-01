@@ -4,12 +4,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
+import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
+import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.BotReply;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
@@ -17,7 +21,6 @@ import ru.urfu.converterbot.keyboard.models.ChatContextBuilder;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotResponseProcessor;
 import ru.urfu.converterbot.service.MessageFormatter;
-import ru.urfu.converterbot.service.models.CustomConversion;
 
 /**
  * Обработчик текстовых сообщений пользователя
@@ -55,6 +58,7 @@ public class TextProcessor implements MessageProcessor {
 
     private final CustomConversionRepository customConversionRepository;
     private final ConversionHistoryRepository historyRepository;
+    private final ConversionUnitRepository unitRepository;
 
     /**
      * Создаёт сервис диалога.
@@ -68,13 +72,15 @@ public class TextProcessor implements MessageProcessor {
                          @NotNull BotResponseProcessor processor,
                          @NotNull MessageFormatter messageFormatter,
                          @NotNull CustomConversionRepository customConversionRepository,
-                         @NotNull ConversionHistoryRepository historyRepository) {
+                         @NotNull ConversionHistoryRepository historyRepository,
+                         @NotNull ConversionUnitRepository unitRepository) {
         this.stateService = stateService;
         this.keyboardFactory = keyboardFactory;
         this.processor = processor;
         this.formatter = messageFormatter;
         this.customConversionRepository = customConversionRepository;
         this.historyRepository = historyRepository;
+        this.unitRepository = unitRepository;
     }
 
     @Override
@@ -93,7 +99,7 @@ public class TextProcessor implements MessageProcessor {
 
         if (text.equalsIgnoreCase(MENU_COMMAND)) {
             stateService.reset(chatId);
-            return replyFor(stateService.getChatContext(chatId));
+            return replyFor(chatId, stateService.getChatContext(chatId));
         }
 
         if (text.equalsIgnoreCase(HELP_COMMAND)) {
@@ -174,6 +180,9 @@ public class TextProcessor implements MessageProcessor {
             return new BotReply(WRONG_CUSTOM_CONV_NAME);
         }
         var from = context.number();
+        if (from.equalsIgnoreCase(to)) {
+            return new BotReply("Исходная и целевая единицы должны отличаться.");
+        }
         stateService.updateContext(chatId,
                 new ChatContext(State.AWAITING_CUSTOM_RATE, null, from, to, null));
         return new BotReply("Укажите курс: сколько " + to + " содержится в 1 " + from + "?");
@@ -192,10 +201,31 @@ public class TextProcessor implements MessageProcessor {
         }
         var from = context.number();
         var to = context.fromUnit();
-        var conversion = new CustomConversion(from, to, rate, chatId);
-        customConversionRepository.save(conversion);
+
+        var fromUnit = findOrCreateUnit(chatId, from);
+        var toUnit = findOrCreateUnit(chatId, to);
+
+        if (fromUnit.isEmpty() || toUnit.isEmpty()) {
+            return new BotReply("Не удалось найти или создать единицы измерения.");
+        }
+        if (fromUnit.get().id() == toUnit.get().id()) {
+            return new BotReply("Исходная и целевая единицы должны отличаться.");
+        }
+
+        var conversion = new CustomConversion(
+                fromUnit.get().id(),
+                toUnit.get().id(),
+                rate,
+                chatId
+        );
+
+        if (!customConversionRepository.save(conversion)) {
+            return new BotReply("Не удалось сохранить конверсию. Возможно, она уже существует.");
+        }
+
         stateService.reset(chatId);
-        return new BotReply("Готово! 1 " + from + " = " + rate + " " + to + System.lineSeparator()
+        return new BotReply("Готово! 1 " + fromUnit.get().name() + " = " + rate + " "
+                + toUnit.get().name() + System.lineSeparator()
                 + MENU_HINT_TEXT, keyboardFactory.createMainMenu());
     }
 
@@ -210,11 +240,30 @@ public class TextProcessor implements MessageProcessor {
         if (rate.signum() <= 0) {
             return new BotReply(COURSE_SHOULD_BE_GREATER_THAN_ZERO);
         }
-        var from = context.number();
-        var to = context.fromUnit();
-        customConversionRepository.updateCustomConversion(chatId, from, to, rate);
+
+        long fromId;
+        long toId;
+        try {
+            fromId = Long.parseLong(context.number());
+            toId = Long.parseLong(context.fromUnit());
+        } catch (NumberFormatException e) {
+            return new BotReply("Некорректные идентификаторы единиц.");
+        }
+
+        var from = findUnitById(chatId, fromId);
+        var to = findUnitById(chatId, toId);
+        if (from.isEmpty() || to.isEmpty()) {
+            return new BotReply("Одна из единиц недоступна в этом чате.");
+        }
+
+        boolean updated = customConversionRepository.updateCustomConversion(chatId, fromId, toId, rate);
+        if (!updated) {
+            return new BotReply("Не удалось обновить конверсию.");
+        }
+
         stateService.reset(chatId);
-        return new BotReply("Готово! 1 " + from + " = " + rate + " " + to + System.lineSeparator()
+        return new BotReply("Готово! 1 " + from.get().name() + " = " + rate + " "
+                + to.get().name() + System.lineSeparator()
                 + MENU_HINT_TEXT, keyboardFactory.createMainMenu());
     }
 
@@ -226,26 +275,80 @@ public class TextProcessor implements MessageProcessor {
         } catch (NumberFormatException e) {
             return new BotReply(WRONG_MESSAGE_FORMAT_TEXT);
         }
-        var from = context.number();
-        var to = context.fromUnit();
+
+        long fromId;
+        long toId;
+        try {
+            fromId = Long.parseLong(context.number());
+            toId = Long.parseLong(context.fromUnit());
+        } catch (NumberFormatException e) {
+            return new BotReply("Некорректные идентификаторы единиц.");
+        }
+
+        var from = findUnitById(chatId, fromId);
+        var to = findUnitById(chatId, toId);
+        if (from.isEmpty() || to.isEmpty()) {
+            return new BotReply("Одна из единиц недоступна в этом чате.");
+        }
 
         BigDecimal result;
-        var conv = customConversionRepository.findByChatIdFromAndAndTo(chatId, from, to);
+        var conv = customConversionRepository.findByChatIdFromAndAndTo(chatId, fromId, toId);
         if (conv.isPresent()) {
             result = value.multiply(conv.get().rate()).setScale(4, RoundingMode.HALF_UP);
         } else {
-            var reverse = customConversionRepository.findByChatIdFromAndAndTo(chatId, to, from);
+            var reverse = customConversionRepository.findByChatIdFromAndAndTo(chatId, toId, fromId);
             if (!reverse.isPresent()) {
-                return new BotReply("Нет прямого курса между " + from + " и " + to + ".", keyboardFactory.createMainMenu());
+                return new BotReply("Нет прямого курса между " + from.get().name() + " и "
+                        + to.get().name() + ".", keyboardFactory.createMainMenu());
             }
             result = value.divide(reverse.get().rate(), 4, RoundingMode.HALF_UP);
         }
 
-        var formatted = value + " " + from + " = " + result + " " + to;
-        historyRepository.save(chatId, value + " " + from + " to " + to, formatted);
+        var formatted = value + " " + from.get().name() + " = " + result + " " + to.get().name();
+        historyRepository.save(chatId,
+                value + " " + from.get().name() + " to " + to.get().name(),
+                formatted);
         stateService.reset(chatId);
-        return new BotReply(value + " " + from + " = " + result + " " + to + System.lineSeparator()
+        return new BotReply(value + " " + from.get().name() + " = " + result + " "
+                + to.get().name() + System.lineSeparator()
                 + MENU_HINT_TEXT, keyboardFactory.createMainMenu());
+    }
+
+    private Optional<ConversionUnit> findOrCreateUnit(long chatId, String name) {
+        var availableUnits = unitRepository.findAllAvailableToChat(chatId);
+
+        var existing = availableUnits.stream()
+                .filter(unit -> unit.code().equalsIgnoreCase(name)
+                        || unit.name().equalsIgnoreCase(name)
+                        || unit.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(name)))
+                .findFirst();
+
+        if (existing.isPresent()) {
+            return existing;
+        }
+
+        var code = "c" + Long.toUnsignedString(chatId, 36) + "_" + name.toLowerCase();
+
+        var unit = new ConversionUnit(
+                0L,
+                chatId,
+                code,
+                name,
+                "CUSTOM",
+                List.of()
+        );
+
+        if (!unitRepository.save(unit)) {
+            return unitRepository.findByCodeAndChatId(code, chatId);
+        }
+
+        return unitRepository.findByCodeAndChatId(code, chatId);
+    }
+
+    private Optional<ConversionUnit> findUnitById(long chatId, long unitId) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .filter(unit -> unit.id() == unitId)
+                .findFirst();
     }
 
     /**
@@ -275,7 +378,7 @@ public class TextProcessor implements MessageProcessor {
      */
     private BotReply moveTo(long chatId, ChatContext next) {
         stateService.updateContext(chatId, next);
-        return replyFor(next);
+        return replyFor(chatId, next);
     }
 
     /**
@@ -285,8 +388,8 @@ public class TextProcessor implements MessageProcessor {
      * @return ответ бота
      *
      */
-    private BotReply replyFor(ChatContext context) {
-        return new BotReply(promptFor(context), keyboardFactory.createFor(context));
+    private BotReply replyFor(long chatId, ChatContext context) {
+        return new BotReply(promptFor(context), keyboardFactory.createFor(context, chatId));
     }
 
     /**

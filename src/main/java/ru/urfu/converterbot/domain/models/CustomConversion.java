@@ -1,11 +1,11 @@
-package ru.urfu.converterbot.service.models;
+package ru.urfu.converterbot.domain.models;
 
 import java.math.BigDecimal;
 
 /**Данные о кастомном переводе*/
 public record CustomConversion(
-        String fromUnit,
-        String toUnit,
+        long fromUnitId,
+        long toUnitId,
         BigDecimal rate,
         long chatId
 ) {}

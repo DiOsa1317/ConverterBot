@@ -1,6 +1,6 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.models.QuantityType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -15,7 +15,7 @@ public interface QuantityConverter {
      *
      * @return базовая единица, например метр для длины
      */
-    QuantityType baseUnit();
+    ConversionUnit baseUnit();
 
     /**
      * Переводит значение из одной единицы в другую.
@@ -25,7 +25,7 @@ public interface QuantityConverter {
      * @param to единица, в которую переводим
      * @return переведённое значение
      */
-    BigDecimal convert(BigDecimal value, QuantityType from, QuantityType to);
+    BigDecimal convert(BigDecimal value, ConversionUnit from, ConversionUnit to);
 
     /**
      * Возвращает соотношения единиц группы.
@@ -33,5 +33,5 @@ public interface QuantityConverter {
      * @return для каждой единицы группы, кроме базовой: сколько таких единиц
      *         содержится в одной базовой; порядок как в объявлении enum
      */
-    Map<QuantityType, BigDecimal> getReferenceRates();
+    Map<ConversionUnit, BigDecimal> getReferenceRates();
 }

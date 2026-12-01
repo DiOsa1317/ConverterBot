@@ -1,7 +1,7 @@
 package ru.urfu.converterbot.service.models.fakeClasses;
 
 import ru.urfu.converterbot.db.repository.CustomConversionRepositoryImpl;
-import ru.urfu.converterbot.service.models.CustomConversion;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 
 import java.util.ArrayList;
 import java.util.List;
