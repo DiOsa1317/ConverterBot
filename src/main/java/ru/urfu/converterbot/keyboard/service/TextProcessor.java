@@ -60,9 +60,11 @@ public class TextProcessor implements MessageProcessor {
     /**
      * Создаёт сервис диалога.
      *
-     * @param stateService    хранилище состояний
+     * @param stateService хранилище состояний
      * @param keyboardFactory фабрика клавиатур
-     * @param processor       готовит ответ бота
+     * @param processor готовит ответ бота
+     * @param conversionDataService сервис работы с данными конвертации
+     * @param customConverter конвертер кастомных величин
      */
     public TextProcessor(@NotNull ConversionStateService stateService,
                          @NotNull KeyboardFactory keyboardFactory,

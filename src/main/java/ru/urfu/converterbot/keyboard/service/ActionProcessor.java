@@ -37,6 +37,7 @@ public class ActionProcessor implements MessageProcessor {
      * @param stateService хранилище состояний
      * @param keyboardFactory фабрика клавиатур
      * @param processor обработчик текстовых запросов
+     * @param conversionDataService сервис работы с данными конвертации
      */
     public ActionProcessor(@NotNull ConversionStateService stateService,
                            @NotNull KeyboardFactory keyboardFactory,
