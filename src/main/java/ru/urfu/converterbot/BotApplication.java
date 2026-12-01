@@ -88,10 +88,10 @@ public class BotApplication {
             var stateService = new ConversionStateService();
             var keyboardFactory = new KeyboardFactory(unitRepository);
             var renderer = new TelegramKeyboardRenderer();
+            var conversionDataService = new ConversionDataService(customConversionRepository, historyRepository, unitRepository);
             var textProcessor = new TextProcessor(stateService, keyboardFactory, botService,
-                    botMessageFormatter, customConversionRepository, historyRepository, unitRepository, customConverter);
-            var actionProcessor = new ActionProcessor(stateService, keyboardFactory,
-                    botService, customConversionRepository, historyRepository, unitRepository);
+                    botMessageFormatter, conversionDataService, customConverter);
+            var actionProcessor = new ActionProcessor(stateService, keyboardFactory, botService, conversionDataService);
             var telegramBot = new TelegramBot(keyBotToken, keyBotUsername, textProcessor, actionProcessor, renderer);
             telegramBot.start();
         } catch (Exception e) {

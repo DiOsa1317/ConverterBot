@@ -3,17 +3,13 @@ package ru.urfu.converterbot.keyboard.service;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
-import ru.urfu.converterbot.domain.models.ConversionUnit;
-import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
-import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
-import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.*;
 
 import ru.urfu.converterbot.service.BotResponseProcessor;
+import ru.urfu.converterbot.service.ConversionDataService;
 
 import java.time.format.DateTimeFormatter;
-import java.util.Optional;
 
 /** Обработчик нажатий на клавиатуру пользователем*/
 public class ActionProcessor implements MessageProcessor {
@@ -33,9 +29,7 @@ public class ActionProcessor implements MessageProcessor {
     private final KeyboardFactory keyboardFactory;
     private final ConversionStateService stateService;
     private final BotResponseProcessor processor;
-    private final CustomConversionRepository customConversionRepository;
-    private final ConversionHistoryRepository historyRepository;
-    private final ConversionUnitRepository unitRepository;
+    private final ConversionDataService conversionDataService;
 
     /**
      * Создаёт сервис диалога.
@@ -47,15 +41,11 @@ public class ActionProcessor implements MessageProcessor {
     public ActionProcessor(@NotNull ConversionStateService stateService,
                            @NotNull KeyboardFactory keyboardFactory,
                            @NotNull BotResponseProcessor processor,
-                           @NotNull CustomConversionRepository customConversionRepository,
-                           @NotNull ConversionHistoryRepository historyRepository,
-                           @NotNull ConversionUnitRepository unitRepository) {
+                           @NotNull ConversionDataService conversionDataService) {
         this.stateService = stateService;
         this.processor = processor;
         this.keyboardFactory = keyboardFactory;
-        this.customConversionRepository = customConversionRepository;
-        this.historyRepository = historyRepository;
-        this.unitRepository = unitRepository;
+        this.conversionDataService = conversionDataService;
     }
 
     @Override
@@ -100,14 +90,14 @@ public class ActionProcessor implements MessageProcessor {
             return new BotReply(CUSTOM_STEP_ONE);
         }
         if (data.equals(ButtonAction.LIST_CUSTOM_CONV.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
             return new BotReply(LIST_TITLE_TEXT, keyboardFactory.createCustomConversionList(chatId, list));
         }
         if (data.equals(ButtonAction.DELETE_CUSTOM.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
@@ -115,7 +105,7 @@ public class ActionProcessor implements MessageProcessor {
                     keyboardFactory.createCustomConversionDeleteList(chatId, list));
         }
         if (data.equals(ButtonAction.UPDATE_CUSTOM.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
@@ -131,12 +121,12 @@ public class ActionProcessor implements MessageProcessor {
             try {
                 long fromId = Long.parseLong(parts[0]);
                 long toId = Long.parseLong(parts[1]);
-                var from = findUnit(chatId, fromId);
-                var to = findUnit(chatId, toId);
+                var from = conversionDataService.findUnitById(chatId, fromId);
+                var to = conversionDataService.findUnitById(chatId, toId);
                 if (from.isEmpty() || to.isEmpty()) {
                     return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
                 }
-                if (customConversionRepository.findByChatIdFromAndAndTo(chatId, fromId, toId).isEmpty()) {
+                if (conversionDataService.findCustomConversion(chatId, fromId, toId).isEmpty()) {
                     return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
                 }
                 stateService.updateContext(chatId, new ChatContext(State.AWAITING_CUSTOM_CONVERT_NUMBER,
@@ -156,7 +146,7 @@ public class ActionProcessor implements MessageProcessor {
             try {
                 long fromId = Long.parseLong(parts[0]);
                 long toId = Long.parseLong(parts[1]);
-                boolean deleted = customConversionRepository.deleteByChatIdAndFromAndTo(chatId, fromId, toId);
+                boolean deleted = conversionDataService.deleteCustomConversion(chatId, fromId, toId);
                 return new BotReply(deleted ? "Кастомная конверсия удалена." : "Не удалось удалить конверсию.",
                         keyboardFactory.createCustomConversionMenu());
             } catch (NumberFormatException e) {
@@ -172,10 +162,10 @@ public class ActionProcessor implements MessageProcessor {
             try {
                 long fromId = Long.parseLong(parts[0]);
                 long toId = Long.parseLong(parts[1]);
-                var from = findUnit(chatId, fromId);
-                var to = findUnit(chatId, toId);
+                var from = conversionDataService.findUnitById(chatId, fromId);
+                var to = conversionDataService.findUnitById(chatId, toId);
                 if (from.isEmpty() || to.isEmpty()
-                        || customConversionRepository.findByChatIdFromAndAndTo(chatId, fromId, toId).isEmpty()) {
+                        || conversionDataService.findCustomConversion(chatId, fromId, toId).isEmpty()) {
                     return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
                 }
                 stateService.updateContext(chatId, new ChatContext(State.AWAITING_UPDATE_CUSTOM_RATE,
@@ -201,42 +191,26 @@ public class ActionProcessor implements MessageProcessor {
             }
         }
         if (data.equals("HISTORY_CLEAR")) {
-            historyRepository.deleteAll(chatId);
+            conversionDataService.deleteHistory(chatId);
             return new BotReply("История конвертаций очищена.",
                     keyboardFactory.createMainMenu());
         }
         return new BotReply(STALE_BUTTON_TEXT);
     }
 
-    private Optional<ConversionUnit> findUnit(long chatId, long unitId) {
-        return unitRepository.findAllAvailableToChat(chatId).stream()
-                .filter(unit -> unit.id() == unitId)
-                .findFirst();
-    }
-
-    /** Возвращает ответ для пользователя и перемещает на следующий этап
-     * @param chatId - id чата
-     * @param next - следующий контекст чата
-     * @return ответ бота
-     * */
-    private BotReply moveTo(long chatId, ChatContext next) {
+    @Override
+    public BotReply moveTo(long chatId, ChatContext next) {
         stateService.updateContext(chatId, next);
         return replyFor(chatId, next);
     }
 
-    /** Подбирает ответ для пользователя в зависимости от контекста
-     * @param context - следующий контекст чата
-     * @return ответ бота
-     * */
-    private BotReply replyFor(long chatId, ChatContext context) {
+    @Override
+    public BotReply replyFor(long chatId, ChatContext context) {
         return new BotReply(promptFor(context), keyboardFactory.createFor(context, chatId));
     }
 
-    /** Подбирает строковую часть ответа для пользователя в зависимости от контекста
-     * @param context - следующий контекст чата
-     * @return строковая часть ответа
-     * */
-    private String promptFor(ChatContext context) {
+    @Override
+    public String promptFor(ChatContext context) {
         return switch (context.state()) {
             case IDLE -> "Выберите тип перевода:";
             case AWAITING_NUMBER -> "Введите число x, где 0 <= x < 10^9. "
@@ -252,15 +226,9 @@ public class ActionProcessor implements MessageProcessor {
         };
     }
 
-    /**
-     * Формирует страницу истории конвертаций.
-     *
-     * @param chatId идентификатор чата
-     * @param page номер страницы, начиная с нуля
-     * @return сообщение с историей и клавиатурой
-     */
-    private BotReply showHistoryPage(long chatId, int page) {
-        int total = historyRepository.count(chatId);
+    @Override
+    public BotReply showHistoryPage(long chatId, int page) {
+        int total = conversionDataService.countHistory(chatId);
         if (total == 0) {
             return new BotReply("История конвертаций пока пуста.",
                     keyboardFactory.createMainMenu());
@@ -271,7 +239,7 @@ public class ActionProcessor implements MessageProcessor {
             return new BotReply("Такой страницы истории нет.", keyboardFactory.createMainMenu());
         }
 
-        var history = historyRepository.findPage(
+        var history = conversionDataService.findHistoryPage(
                 chatId,
                 PAGE_SIZE,
                 page * PAGE_SIZE
@@ -293,7 +261,7 @@ public class ActionProcessor implements MessageProcessor {
                     .append(" → ")
                     .append(entry.result())
                     .append("   ")
-                    .append("(" + entry.createdAt().format(HISTORY_DATE_FORMAT) + ")")
+                    .append("(" + HISTORY_DATE_FORMAT.format(entry.createdAt()) + ")")
                     .append("\n");
         }
 
