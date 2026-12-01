@@ -169,6 +169,9 @@ public class TextProcessor implements MessageProcessor {
         if (!from.matches("^[a-zA-Z_]+$")) {
             return new BotReply(WRONG_CUSTOM_CONV_NAME);
         }
+        if (unitExists(chatId, from)) {
+            return new BotReply("Такая единица уже существует. Введите другое название.");
+        }
         stateService.updateContext(chatId,
                 new ChatContext(State.AWAITING_CUSTOM_TO, null, from, null, null));
         return new BotReply("Отлично. Теперь укажите целевую единицу (например, calorie).");
@@ -179,6 +182,9 @@ public class TextProcessor implements MessageProcessor {
         if (!to.matches("^[a-zA-Z_]+$")) {
             return new BotReply(WRONG_CUSTOM_CONV_NAME);
         }
+        if (unitExists(chatId, to)) {
+            return new BotReply("Такая единица уже существует. Введите другое название.");
+        }
         var from = context.number();
         if (from.equalsIgnoreCase(to)) {
             return new BotReply("Исходная и целевая единицы должны отличаться.");
@@ -186,6 +192,13 @@ public class TextProcessor implements MessageProcessor {
         stateService.updateContext(chatId,
                 new ChatContext(State.AWAITING_CUSTOM_RATE, null, from, to, null));
         return new BotReply("Укажите курс: сколько " + to + " содержится в 1 " + from + "?");
+    }
+
+    private boolean unitExists(long chatId, String name) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .anyMatch(unit -> unit.code().equalsIgnoreCase(name)
+                        || unit.name().equalsIgnoreCase(name)
+                        || unit.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(name)));
     }
 
     private BotReply handleCustomRate(long chatId, ChatContext context, String text) {

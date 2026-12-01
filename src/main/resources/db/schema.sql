@@ -1,9 +1,4 @@
-DROP TABLE IF EXISTS custom_conversions;
-DROP TABLE IF EXISTS conversion_rates;
-DROP TABLE IF EXISTS conversion_history;
-DROP TABLE IF EXISTS conversion_units;
-
-CREATE TABLE conversion_units (
+CREATE TABLE IF NOT EXISTS conversion_units (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(32) NOT NULL,
     name VARCHAR(100) NOT NULL,
@@ -14,7 +9,7 @@ CREATE TABLE conversion_units (
         UNIQUE (chat_id, code)
 );
 
-CREATE TABLE conversion_rates (
+CREATE TABLE IF NOT EXISTS conversion_rates (
     from_unit_id BIGINT NOT NULL,
     to_unit_id BIGINT NOT NULL,
     multiplier DECIMAL(20, 10) NOT NULL,
@@ -32,7 +27,7 @@ CREATE TABLE conversion_rates (
         CHECK (multiplier <> 0)
 );
 
-CREATE TABLE custom_conversions (
+CREATE TABLE IF NOT EXISTS custom_conversions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     chat_id BIGINT NOT NULL,
     from_unit_id BIGINT NOT NULL,
@@ -50,7 +45,7 @@ CREATE TABLE custom_conversions (
         UNIQUE (chat_id, from_unit_id, to_unit_id)
 );
 
-CREATE TABLE conversion_history (
+CREATE TABLE IF NOT EXISTS conversion_history (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     chat_id BIGINT NOT NULL,
     input VARCHAR(255) NOT NULL,
