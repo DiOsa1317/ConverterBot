@@ -70,7 +70,13 @@ public class BotApplication {
             var standardDataInitializer =
                     new StandardConversionDataInitializer(dbConnection);
 
-            standardDataInitializer.initialize();
+            if (unitRepository.isEmpty()) {
+                standardDataInitializer.initialize();
+                logger.info("Стандартные данные инициализированы");
+            } else {
+                logger.info("Таблицы уже заполнены, инициализация пропущена");
+            }
+
             var customConversionRepository = new CustomConversionRepositoryImpl(dbConnection);
             var historyRepository = new ConversionHistoryRepositoryImpl(dbConnection);
             var customConverter = new CustomConverter(customConversionRepository);

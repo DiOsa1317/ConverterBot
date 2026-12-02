@@ -120,6 +120,24 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
                 """, chatId);
     }
 
+    @Override
+    public boolean isEmpty() {
+        var sql = "SELECT COUNT(*) FROM conversion_units";
+        try {
+            return SqlExecutor.execute(dbConnection, sql, (_, statement) -> {
+                try (var resultSet = statement.executeQuery()) {
+                    if (!resultSet.next()) {
+                        return true;
+                    }
+                    return resultSet.getInt(1) == 0;
+                }
+            });
+        } catch (SQLException exception) {
+            logger.error("Не удалось проверить пустоту таблицы единиц измерения", exception);
+            return true;
+        }
+    }
+
     private List<ConversionUnit> findUnits(String sql, Long chatId) {
         try {
             return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
