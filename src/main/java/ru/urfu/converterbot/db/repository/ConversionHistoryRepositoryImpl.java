@@ -4,8 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.SqlExecutor;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
 import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
-import ru.urfu.converterbot.service.models.ConversionHistory;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -36,9 +36,9 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
-                bindSave(preparedStatement, chatId, input, result);
-                return preparedStatement.executeUpdate() > 0;
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+                bindSave(statement, chatId, input, result);
+                return statement.executeUpdate() > 0;
             });
 
         } catch (Exception exception) {
@@ -59,10 +59,10 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
-                bindFindPage(preparedStatement, chatId, limit, offset);
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+                bindFindPage(statement, chatId, limit, offset);
 
-                var resultSet = preparedStatement.executeQuery();
+                var resultSet = statement.executeQuery();
 
                 List<ConversionHistory> history = new ArrayList<>();
                 while (resultSet.next()) {
@@ -87,10 +87,10 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
-                preparedStatement.setLong(1, chatId);
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+                statement.setLong(1, chatId);
 
-                var resultSet = preparedStatement.executeQuery();
+                var resultSet = statement.executeQuery();
                 if (resultSet.next()) {
                     return resultSet.getInt(1);
                 }
@@ -112,11 +112,10 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, preparedStatement -> {
-                preparedStatement.setLong(1, chatId);
-                return preparedStatement.executeUpdate() > 0;
-            });
-
+            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+                statement.setLong(1, chatId);
+                return statement.executeUpdate() > 0;
+            });            
         } catch (Exception exception) {
             logger.error("Не удалось удалить историю конвертаций для chatId={}",
                     chatId, exception);

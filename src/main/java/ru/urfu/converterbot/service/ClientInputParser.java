@@ -1,12 +1,14 @@
+
 package ru.urfu.converterbot.service;
 
 import org.jetbrains.annotations.NotNull;
-import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
+
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -15,13 +17,13 @@ import java.util.Optional;
  */
 public class ClientInputParser implements Parser {
 
-    private final CustomConversionRepository customConversionRepository;
+    private final ConversionUnitRepository unitRepository;
 
     /** Слово-разделитель между единицами измерения. */
     private static final String TO_SEPARATOR = "to";
 
-    public ClientInputParser(CustomConversionRepository customConversionRepository) {
-        this.customConversionRepository = customConversionRepository;
+    public ClientInputParser(ConversionUnitRepository unitRepository) {
+        this.unitRepository = unitRepository;
     }
 
     @Override
@@ -39,10 +41,8 @@ public class ClientInputParser implements Parser {
 
         var value = parseValue(message, parts[0]);
 
-        var customUnitNames = customConversionRepository.findAllUnitNames(chatId);
-
-        var from = parseUnit(message, parts[1], chatId, customUnitNames);
-        var to = parseUnit(message, parts[3], chatId, customUnitNames);
+        var from = parseUnit(message, parts[1], chatId);
+        var to = parseUnit(message, parts[3], chatId);
 
         return new ConversionRequest(value, from, to);
     }
@@ -73,31 +73,37 @@ public class ClientInputParser implements Parser {
      * @param originalMessage исходное сообщение
      * @param token код единицы измерения
      * @param chatId идентификатор чата
-     * @param customUnitNames названия пользовательских единиц
      * @return распознанная единица измерения
      * @throws InvalidUserInputException если единица не найдена
      */
-    private QuantityType parseUnit(
+    private ConversionUnit parseUnit(
             String originalMessage,
             String token,
-            long chatId,
-            List<String> customUnitNames
+            long chatId
     ) throws InvalidUserInputException {
 
-        Optional<QuantityType> standard = findStandardUnit(token);
+        Optional<ConversionUnit> standard = findStandardUnit(token);
 
         if (standard.isPresent()) {
             return standard.get();
         }
 
-        if (customUnitNames.contains(token)) {
-            return new CustomQuantityType(token, chatId);
-        }
+        String normalized = token.trim();
 
-        throw new InvalidUserInputException(
-                originalMessage,
-                "Неизвестная единица измерения: " + token
-        );
+        return unitRepository.findAllByChatId(chatId).stream()
+                .filter(unit ->
+                        unit.code().equalsIgnoreCase(normalized)
+                        || unit.name().equalsIgnoreCase(normalized)
+                        || unit.aliases().stream()
+                                .anyMatch(alias ->
+                                        alias.equalsIgnoreCase(normalized)
+                                )
+                )
+                .findFirst()
+                .orElseThrow(() -> new InvalidUserInputException(
+                        originalMessage,
+                        "Неизвестная единица измерения: " + token
+                ));
     }
 
     /**
@@ -106,11 +112,18 @@ public class ClientInputParser implements Parser {
      * @param code код или альтернативное название единицы
      * @return найденная единица или пустой Optional
      */
-    private Optional<QuantityType> findStandardUnit(String code) {
-        return QuantityType.fromCode(CurrencyType.class, code)
-                .map(unit -> (QuantityType) unit)
-                .or(() -> QuantityType.fromCode(LengthType.class, code).map(unit -> (QuantityType) unit))
-                .or(() -> QuantityType.fromCode(WeightType.class, code).map(unit -> (QuantityType) unit))
-                .or(() -> QuantityType.fromCode(TemperatureType.class, code).map(unit -> (QuantityType) unit));
+    private Optional<ConversionUnit> findStandardUnit(String token) {
+        String normalized = token.trim();
+
+        return unitRepository.findAllStandard().stream()
+                .filter(unit ->
+                        unit.code().equalsIgnoreCase(normalized)
+                        || unit.name().equalsIgnoreCase(normalized)
+                        || unit.aliases().stream()
+                                .anyMatch(alias ->
+                                        alias.equalsIgnoreCase(normalized)
+                                )
+                )
+                .findFirst();
     }
 }

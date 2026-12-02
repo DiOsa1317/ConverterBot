@@ -16,6 +16,14 @@ public interface ConversionUnitRepository {
     Optional<ConversionUnit> findByCode(String code);
 
     /**
+     * Получение синонимов единицы измерения.
+     *
+     * @param code канонический код единицы измерения
+     * @return список синонимов или пустой список, если единица не найдена
+     */
+    List<String> findAliasesByCode(String code);
+
+    /**
      * Получение всех единиц измерения.
      *
      * @return список единиц измерения
@@ -29,4 +37,12 @@ public interface ConversionUnitRepository {
      * @return true, если единица измерения сохранена успешно
      */
     boolean save(ConversionUnit unit);
+
+    Optional<ConversionUnit> findByCodeAndChatId(String code, long chatId);
+
+    List<ConversionUnit> findAllStandard();
+
+    List<ConversionUnit> findAllByChatId(long chatId);
+
+    List<ConversionUnit> findAllAvailableToChat(long chatId);
 }

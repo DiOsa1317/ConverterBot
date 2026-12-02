@@ -2,10 +2,11 @@ package ru.urfu.converterbot.keyboard.service;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.IntegrationTestBase;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
-import ru.urfu.converterbot.service.models.ConversionHistory;
-import ru.urfu.converterbot.service.models.CustomConversion;
+
 import java.time.format.DateTimeFormatter;
 
 import java.math.BigDecimal;
@@ -25,7 +26,7 @@ class TextProcessorIntegrationTest extends IntegrationTestBase {
         stateService.updateContext(1L, new ChatContext(State.AWAITING_CUSTOM_FROM, null, null, null, null));
 
         var fromReply = textProcessor.handle(1L, "cookie");
-        assertEquals("Отлично. Теперь укаэжите целевую единицу (например, calorie).", fromReply.text());
+        assertEquals("Отлично. Теперь укажите целевую единицу (например, calorie).", fromReply.text());
 
         var toReply = textProcessor.handle(1L, "calorie");
         assertEquals("Укажите курс: сколько calorie содержится в 1 cookie?", toReply.text());

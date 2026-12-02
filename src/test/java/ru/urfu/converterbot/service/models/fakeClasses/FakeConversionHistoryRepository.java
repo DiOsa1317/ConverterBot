@@ -1,7 +1,7 @@
 package ru.urfu.converterbot.service.models.fakeClasses;
 
 import ru.urfu.converterbot.db.repository.ConversionHistoryRepositoryImpl;
-import ru.urfu.converterbot.service.models.ConversionHistory;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

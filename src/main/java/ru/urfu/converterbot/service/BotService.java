@@ -102,7 +102,7 @@ public class BotService implements BotResponseProcessor {
                 if (command == BotCommand.CUSTOM) {
                     return messageFormatter.invalidInput();
                 }
-                var converter = converterFor(command);
+                var converter = converterFor(command.name());
                 return messageFormatter.rates(command.title(),
                         converter.baseUnit(), converter.getReferenceRates());
             }
@@ -111,19 +111,20 @@ public class BotService implements BotResponseProcessor {
     }
 
     /**
-     * Возвращает конвертер, соответствующий команде справки.
+     * Возвращает конвертер, соответствующий категории величин.
      *
-     * @param command команда группы величин
-     * @return конвертер этой группы
+     * @param category категория величин
+     * @return конвертер этой категории
      */
-    private QuantityConverter converterFor(BotCommand command) {
-        return switch (command) {
-            case CURRENCY -> currencyConverter;
-            case LENGTH -> lengthConverter;
-            case WEIGHT -> weightConverter;
-            case TEMPERATURE -> temperatureConverter;
-            case CUSTOM -> customConverter;
-            default -> throw new IllegalArgumentException("Неизвестная команда: " + command);
+    private QuantityConverter converterFor(String category) {
+        return switch (category.toUpperCase()) {
+            case "CURRENCY" -> currencyConverter;
+            case "LENGTH" -> lengthConverter;
+            case "WEIGHT" -> weightConverter;
+            case "TEMPERATURE" -> temperatureConverter;
+            case "CUSTOM" -> customConverter;
+            default -> throw new IllegalArgumentException(
+                    "Неизвестная категория: " + category);
         };
     }
 
@@ -138,7 +139,7 @@ public class BotService implements BotResponseProcessor {
      */
     private String convert(long chatId, String messageText) throws InvalidUserInputException {
         var request = clientInputParser.parse(messageText, chatId);
-        var result = converterFor(request.from().group())
+        var result = converterFor(request.from().category())
                 .convert(request.value(), request.from(), request.to());
 
         var formattedResult = messageFormatter.getResult(request, result);

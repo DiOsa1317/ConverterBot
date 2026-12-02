@@ -1,4 +1,4 @@
-package ru.urfu.converterbot.service.models;
+package ru.urfu.converterbot.domain.models;
 
 import java.time.LocalDateTime;
 

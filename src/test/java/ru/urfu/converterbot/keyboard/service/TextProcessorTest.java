@@ -6,11 +6,11 @@ import org.junit.jupiter.api.Test;
 
 import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.repository.ConversionHistoryRepositoryImpl;
+import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotMessageFormatter;
-import ru.urfu.converterbot.service.models.CustomConversion;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 

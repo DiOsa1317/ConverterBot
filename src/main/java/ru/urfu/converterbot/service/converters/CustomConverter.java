@@ -1,9 +1,8 @@
 package ru.urfu.converterbot.service.converters;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
-import ru.urfu.converterbot.service.models.CustomQuantityType;
-import ru.urfu.converterbot.service.models.QuantityType;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -27,42 +26,40 @@ public class CustomConverter implements QuantityConverter {
     }
 
     @Override
-    public BigDecimal convert(BigDecimal value, QuantityType from, QuantityType to) {
-        if (from == to) {
+    public BigDecimal convert(BigDecimal value, ConversionUnit from, ConversionUnit to) {
+        if (from.equals(to)) {
             return value;
         }
 
-        if (!(from instanceof CustomQuantityType && to instanceof CustomQuantityType)) {
-            throw new InvalidUserInputException(from + " to " + to,
-                    "Кастомный конвертер поддерживает только кастомные единицы.");
+        if (!from.isCustom() || !to.isCustom()
+                || !from.chatId().equals(to.chatId())) {
+            throw new InvalidUserInputException(from.name() + " to " + to.name(),
+                    "Кастомный конвертер поддерживает только кастомные единицы одного пользователя.");
         }
 
-        var customFrom = (CustomQuantityType) from;
-        var customTo = (CustomQuantityType) to;
-        long chatId = customFrom.chatId();
+        long chatId = from.chatId();
         var conv = conversionRepository.findByChatIdFromAndAndTo(
-                chatId, customFrom.name(), customTo.name());
+                chatId, from.id(), to.id());
         if (conv.isPresent()) {
-            return value.multiply(conv.get().rate())
-                    .setScale(10, RoundingMode.HALF_UP);
+            return value.multiply(conv.get().rate()).setScale(4, RoundingMode.HALF_UP);
         }
         var reverse = conversionRepository.findByChatIdFromAndAndTo(
-                chatId, customTo.name(), customFrom.name());
+                chatId, to.id(), from.id());
         if (reverse.isPresent()) {
-            return value.divide(reverse.get().rate(), 10, RoundingMode.HALF_UP);
+            return value.divide(reverse.get().rate(), 4, RoundingMode.HALF_UP);
         }
         throw new InvalidUserInputException(
-                customFrom.name() + " to " + customTo.name(),
-                "Нет прямого курса между " + customFrom.name() + " и " + customTo.name());
+                from.name() + " to " + to.name(),
+                "Нет прямого курса между " + from.name() + " и " + to.name());
     }
 
     @Override
-    public Map<QuantityType, BigDecimal> getReferenceRates() {
+    public Map<ConversionUnit, BigDecimal> getReferenceRates() {
         return new LinkedHashMap<>();
     }
 
     @Override
-    public QuantityType baseUnit() {
+    public ConversionUnit baseUnit() {
         return null;
     }
 }
