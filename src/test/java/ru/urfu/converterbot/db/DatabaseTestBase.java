@@ -1,13 +1,18 @@
 package ru.urfu.converterbot.db;
 
 import org.junit.jupiter.api.BeforeEach;
+import ru.urfu.converterbot.BotApplicationContext;
 import ru.urfu.converterbot.db.repository.*;
 import ru.urfu.converterbot.domain.repository.*;
 
 import java.sql.SQLException;
+import java.util.UUID;
 
 public abstract class DatabaseTestBase {
+
     protected DatabaseConnection db;
+    protected BotApplicationContext context;
+
     protected ConversionUnitRepository unitRepository;
     protected ConversionRateRepository rateRepository;
     protected ConversionHistoryRepository historyRepository;
@@ -15,14 +20,14 @@ public abstract class DatabaseTestBase {
 
     @BeforeEach
     void initDatabase() throws SQLException {
-        db = new TestDatabaseConnection();
+        String url = "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
+        db = new TestDatabaseConnection(url, "sa", "");
         new DatabaseInitializer(db).initSchema();
+        context = new BotApplicationContext(db);
 
-        unitRepository = new ConversionUnitRepositoryImpl(db);
-        rateRepository = new ConversionRateRepositoryImpl(db);
-        historyRepository = new ConversionHistoryRepositoryImpl(db);
-        customRepository = new CustomConversionRepositoryImpl(db);
-
-        new StandardConversionDataInitializer(unitRepository, rateRepository).initialize();
+        unitRepository = context.unitRepository;
+        rateRepository = context.rateRepository;
+        historyRepository = context.historyRepository;
+        customRepository = context.customConversionRepository;
     }
 }

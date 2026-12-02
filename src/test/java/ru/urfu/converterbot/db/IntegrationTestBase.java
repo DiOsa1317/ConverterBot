@@ -5,17 +5,10 @@ import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.service.ActionProcessor;
 import ru.urfu.converterbot.keyboard.service.ConversionStateService;
 import ru.urfu.converterbot.keyboard.service.TextProcessor;
-import ru.urfu.converterbot.service.BotMessageFormatter;
 import ru.urfu.converterbot.service.BotService;
 import ru.urfu.converterbot.service.ClientInputParser;
 import ru.urfu.converterbot.service.MessageFormatter;
-import ru.urfu.converterbot.service.converters.CurrencyConverter;
-import ru.urfu.converterbot.service.converters.CustomConverter;
-import ru.urfu.converterbot.service.converters.LengthConverter;
-import ru.urfu.converterbot.service.converters.TemperatureConverter;
-import ru.urfu.converterbot.service.converters.WeightConverter;
-
-import java.time.LocalDateTime;
+import ru.urfu.converterbot.service.converters.*;
 
 public abstract class IntegrationTestBase extends DatabaseTestBase {
 
@@ -34,44 +27,17 @@ public abstract class IntegrationTestBase extends DatabaseTestBase {
 
     @BeforeEach
     void initIntegration() {
-        stateService = new ConversionStateService();
-        keyboardFactory = new KeyboardFactory();
-        messageFormatter = new BotMessageFormatter();
-
-        parser = new ClientInputParser(customRepository);
-
-        currencyConverter = new CurrencyConverter(rateRepository, () -> LocalDateTime.of(2026, 1, 1, 0, 0));
-        lengthConverter = new LengthConverter(rateRepository);
-        weightConverter = new WeightConverter(rateRepository);
-        temperatureConverter = new TemperatureConverter(rateRepository);
-        customConverter = new CustomConverter(customRepository);
-
-        botService = new BotService(
-                currencyConverter,
-                lengthConverter,
-                weightConverter,
-                temperatureConverter,
-                customConverter,
-                parser,
-                messageFormatter,
-                historyRepository
-        );
-
-        textProcessor = new TextProcessor(
-                stateService,
-                keyboardFactory,
-                botService,
-                messageFormatter,
-                customRepository,
-                historyRepository
-        );
-
-        actionProcessor = new ActionProcessor(
-                stateService,
-                keyboardFactory,
-                botService,
-                customRepository,
-                historyRepository
-        );
+        stateService = context.stateService;
+        keyboardFactory = context.keyboardFactory;
+        messageFormatter = context.botMessageFormatter;
+        parser = context.clientInputParser;
+        currencyConverter = context.currencyConverter;
+        lengthConverter = context.lengthConverter;
+        weightConverter = context.weightConverter;
+        temperatureConverter = context.temperatureConverter;
+        customConverter = context.customConverter;
+        botService = context.botService;
+        textProcessor = context.textProcessor;
+        actionProcessor = context.actionProcessor;
     }
 }

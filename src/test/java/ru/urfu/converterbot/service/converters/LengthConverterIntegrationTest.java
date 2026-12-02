@@ -2,7 +2,7 @@ package ru.urfu.converterbot.service.converters;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseTestBase;
-import ru.urfu.converterbot.service.models.LengthType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 
 import java.math.BigDecimal;
 
@@ -18,9 +18,12 @@ class LengthConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsMetersToKilometers() {
-        var converter = new LengthConverter(rateRepository);
+        var converter = new LengthConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("1000"), LengthType.METER, LengthType.KILOMETER);
+        ConversionUnit meter = unitRepository.findByCode("m").orElseThrow();
+        ConversionUnit kilometer = unitRepository.findByCode("km").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("1000"), meter, kilometer);
 
         assertEquals(0, new BigDecimal("1").compareTo(result));
     }
@@ -30,9 +33,12 @@ class LengthConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsKilometersToMeters() {
-        var converter = new LengthConverter(rateRepository);
+        var converter = new LengthConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("1"), LengthType.KILOMETER, LengthType.METER);
+        ConversionUnit kilometer = unitRepository.findByCode("km").orElseThrow();
+        ConversionUnit meter = unitRepository.findByCode("m").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("1"), kilometer, meter);
 
         assertEquals(0, new BigDecimal("1000").compareTo(result));
     }
@@ -42,9 +48,11 @@ class LengthConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsSameLengthToItself() {
-        var converter = new LengthConverter(rateRepository);
+        var converter = new LengthConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("25"), LengthType.METER, LengthType.METER);
+        ConversionUnit meter = unitRepository.findByCode("m").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("25"), meter, meter);
 
         assertEquals(0, new BigDecimal("25").compareTo(result));
     }
@@ -54,8 +62,10 @@ class LengthConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void baseUnitIsMeter() {
-        var converter = new LengthConverter(rateRepository);
+        var converter = new LengthConverter(rateRepository, unitRepository);
 
-        assertEquals(LengthType.METER, converter.baseUnit());
+        ConversionUnit meter = unitRepository.findByCode("m").orElseThrow();
+
+        assertEquals(meter, converter.baseUnit());
     }
 }

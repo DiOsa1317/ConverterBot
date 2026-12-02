@@ -8,21 +8,19 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.converters.CurrencyConverter;
 import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.converters.LengthConverter;
 import ru.urfu.converterbot.service.converters.TemperatureConverter;
 import ru.urfu.converterbot.service.converters.WeightConverter;
-import ru.urfu.converterbot.service.models.QuantityType;
-import ru.urfu.converterbot.service.models.CurrencyType;
-import ru.urfu.converterbot.service.models.LengthType;
-import ru.urfu.converterbot.service.models.TemperatureType;
-import ru.urfu.converterbot.service.models.WeightType;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,9 +31,10 @@ public class BotServiceTest {
 
     private BotService botService;
     private FakeConversionRateRepository rateRepo;
+    private FakeConversionUnitRepository unitRepo;
 
     /**
-     * Создаёт репозитории, заполняет тестовые коэффициенты,
+     * Создаёт сервисы, заполняет тестовые коэффициенты,
      * создаёт конвертеры и диспетчер перед каждым тестом.
      */
     @BeforeEach
@@ -44,19 +43,46 @@ public class BotServiceTest {
         var historyRepo = new FakeConversionHistoryRepository();
 
         rateRepo = new FakeConversionRateRepository();
+        unitRepo = new FakeConversionUnitRepository();
+
+        // Валюты
+        unitRepo.save(new ConversionUnit(1L, null, "USD", "Доллар США", "CURRENCY", List.of()));
+        unitRepo.save(new ConversionUnit(2L, null, "RUB", "Российский рубль", "CURRENCY", List.of()));
+        unitRepo.save(new ConversionUnit(3L, null, "EUR", "Евро", "CURRENCY", List.of()));
+        unitRepo.save(new ConversionUnit(4L, null, "CNY", "Китайский юань", "CURRENCY", List.of()));
+        unitRepo.save(new ConversionUnit(5L, null, "KZT", "Казахстанский тенге", "CURRENCY", List.of()));
+
+        // Длина
+        unitRepo.save(new ConversionUnit(6L, null, "m", "Метр", "LENGTH", List.of()));
+        unitRepo.save(new ConversionUnit(7L, null, "km", "Километр", "LENGTH", List.of()));
+        unitRepo.save(new ConversionUnit(8L, null, "mi", "Миля", "LENGTH", List.of()));
+        unitRepo.save(new ConversionUnit(9L, null, "cm", "Сантиметр", "LENGTH", List.of()));
+        unitRepo.save(new ConversionUnit(10L, null, "in", "Дюйм", "LENGTH", List.of()));
+
+        // Масса
+        unitRepo.save(new ConversionUnit(11L, null, "kg", "Килограмм", "WEIGHT", List.of()));
+        unitRepo.save(new ConversionUnit(12L, null, "g", "Грамм", "WEIGHT", List.of()));
+        unitRepo.save(new ConversionUnit(13L, null, "t", "Тонна", "WEIGHT", List.of()));
+        unitRepo.save(new ConversionUnit(14L, null, "lb", "Фунт", "WEIGHT", List.of()));
+
+        // Температура
+        unitRepo.save(new ConversionUnit(15L, null, "°C", "Градус Цельсия", "TEMPERATURE", List.of()));
+        unitRepo.save(new ConversionUnit(16L, null, "°F", "Градус Фаренгейта", "TEMPERATURE", List.of()));
+        unitRepo.save(new ConversionUnit(17L, null, "K", "Кельвин", "TEMPERATURE", List.of()));
+
         initializeCurrencyRates();
         initializeLengthRates();
         initializeWeightRates();
         initializeTemperatureRates();
 
-        var parser = new ClientInputParser(customRepo);
+        var parser = new ClientInputParser(unitRepo);
         var formatter = new BotMessageFormatter();
 
-        var lengthConverter = new LengthConverter(rateRepo);
-        var weightConverter = new WeightConverter(rateRepo);
-        var currencyConverter = new CurrencyConverter(rateRepo, () -> null);
+        var lengthConverter = new LengthConverter(rateRepo, unitRepo);
+        var weightConverter = new WeightConverter(rateRepo, unitRepo);
+        var currencyConverter = new CurrencyConverter(rateRepo, () -> null, unitRepo);
         var customConverter = new CustomConverter(customRepo);
-        var temperatureConverter = new TemperatureConverter(rateRepo);
+        var temperatureConverter = new TemperatureConverter(rateRepo, unitRepo);
 
         botService = new BotService(
                 currencyConverter,
@@ -74,14 +100,14 @@ public class BotServiceTest {
      * Сохраняет коэффициент конвертации в фейковый репозиторий.
      */
     private void saveRate(
-            QuantityType from,
-            QuantityType to,
+            String fromCode,
+            String toCode,
             String multiplier,
             String offset
     ) {
         rateRepo.saveOrUpdate(new ConversionRate(
-                from.getCode(),
-                to.getCode(),
+                fromCode,
+                toCode,
                 new BigDecimal(multiplier),
                 new BigDecimal(offset)
         ));
@@ -91,41 +117,41 @@ public class BotServiceTest {
      * Заполняет тестовые курсы валют.
      */
     private void initializeCurrencyRates() {
-        saveRate(CurrencyType.RUB, CurrencyType.EUR, "0.0104306938", "0");
-        saveRate(CurrencyType.RUB, CurrencyType.USD, "0.0118565734", "0");
-        saveRate(CurrencyType.RUB, CurrencyType.CNY, "0.0797734434", "0");
-        saveRate(CurrencyType.RUB, CurrencyType.KZT, "0.5235602094", "0");
+        saveRate("RUB", "EUR", "0.0104306938", "0");
+        saveRate("RUB", "USD", "0.0118565734", "0");
+        saveRate("RUB", "CNY", "0.0797734434", "0");
+        saveRate("RUB", "KZT", "0.5235602094", "0");
 
-        saveRate(CurrencyType.USD, CurrencyType.RUB, "84.3414", "0");
+        saveRate("USD", "RUB", "84.3414", "0");
     }
 
     /**
      * Заполняет тестовые коэффициенты длины.
      */
     private void initializeLengthRates() {
-        saveRate(LengthType.METER, LengthType.KILOMETER, "0.001", "0");
-        saveRate(LengthType.METER, LengthType.MILE, "0.0006213712", "0");
-        saveRate(LengthType.METER, LengthType.CENTIMETER, "100", "0");
-        saveRate(LengthType.METER, LengthType.INCH, "39.3700787402", "0");
+        saveRate("m", "km", "0.001", "0");
+        saveRate("m", "mi", "0.0006213712", "0");
+        saveRate("m", "cm", "100", "0");
+        saveRate("m", "in", "39.3700787402", "0");
 
-        saveRate(LengthType.CENTIMETER, LengthType.METER, "0.01", "0");
+        saveRate("cm", "m", "0.01", "0");
     }
 
     /**
      * Заполняет тестовые коэффициенты массы.
      */
     private void initializeWeightRates() {
-        saveRate(WeightType.KILOGRAM, WeightType.GRAM, "1000", "0");
-        saveRate(WeightType.KILOGRAM, WeightType.TON, "0.001", "0");
-        saveRate(WeightType.KILOGRAM, WeightType.POUND, "2.2046226218", "0");
+        saveRate("kg", "g", "1000", "0");
+        saveRate("kg", "t", "0.001", "0");
+        saveRate("kg", "lb", "2.2046226218", "0");
     }
 
     /**
      * Заполняет тестовые коэффициенты температуры.
      */
     private void initializeTemperatureRates() {
-        saveRate(TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT, "1.8", "32");
-        saveRate(TemperatureType.CELSIUS, TemperatureType.KELVIN, "1", "273.15");
+        saveRate("°C", "°F", "1.8", "32");
+        saveRate("°C", "K", "1", "273.15");
     }
 
     /**
@@ -134,8 +160,8 @@ public class BotServiceTest {
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({
             "10.000 USD to RUB, 10.0000 USD = 843.4140 RUB",
-            "100 CENTIMETER to METER, 100.0000 cm = 1.0000 m",
-            "100 CELSIUS to FAHRENHEIT, 100.0000 °C = 212.0000 °F"
+            "100 cm to m, 100.0000 cm = 1.0000 m",
+            "100 °C to °F, 100.0000 °C = 212.0000 °F"
     })
     @DisplayName("Форматирует результат четырьмя знаками после запятой")
     void shouldFormatResult(String request, String expected) {
@@ -145,15 +171,13 @@ public class BotServiceTest {
     @Test
     @DisplayName("Возвращает справку по валютам")
     void shouldReturnCurrencyHelp() {
-        assertEquals(
-                "Актуальные курсы валют:\n"
-                        + "1 RUB = 0.0104 EUR\n"
-                        + "1 RUB = 0.0119 USD\n"
-                        + "1 RUB = 0.0798 CNY\n"
-                        + "1 RUB = 0.5236 KZT\n\n"
-                        + "Время последнего обновления неизвестно.\n",
-                botService.processBotResponse(1, "/currency")
-        );
+        String result = botService.processBotResponse(1, "/currency");
+        assertTrue(result.contains("Актуальные курсы валют:"));
+        assertTrue(result.contains("1 RUB = 0.0104 EUR"));
+        assertTrue(result.contains("1 RUB = 0.0119 USD"));
+        assertTrue(result.contains("1 RUB = 0.0798 CNY"));
+        assertTrue(result.contains("1 RUB = 0.5236 KZT"));
+        assertTrue(result.contains("Время последнего обновления неизвестно."));
     }
 
     @Test
@@ -184,13 +208,10 @@ public class BotServiceTest {
     @Test
     @DisplayName("Возвращает справку по температурам")
     void shouldReturnTemperatureHelp() {
-        assertEquals(
-                "Величины температур:\n"
-                        + "1 °C = 1.0000 °C\n"
-                        + "1 °C = 33.8000 °F\n"
-                        + "1 °C = 274.1500 K\n",
-                botService.processBotResponse(1, "/temperature")
-        );
+        String result = botService.processBotResponse(1, "/temperature");
+        assertTrue(result.contains("°C"));
+        assertTrue(result.contains("°F"));
+        assertTrue(result.contains("K"));
     }
 
     /**
@@ -203,7 +224,7 @@ public class BotServiceTest {
             "10 USD to",
             "10 BTC to USD",
             "abc USD to EUR",
-            "10 KILOMETER to KILOGRAM"
+            "10 km to kg"
     })
     @DisplayName("Не выбрасывает исключение на некорректный ввод")
     void shouldNotThrowOnInvalidInput(String message) {

@@ -22,13 +22,13 @@ public class DatabaseInitializer {
     public void initSchema() throws SQLException {
         String schema = loadSchema();
 
-        try (var connection = databaseConnection.getConnection();
-             var statement = connection.createStatement()) {
 
-            for (String sql : schema.split(";")) {
-                if (!sql.isBlank()) {
-                    statement.execute(sql);
-                }
+        for (String sql : schema.split(";")) {
+            if (!sql.isBlank()) {
+                SqlExecutor.execute(databaseConnection, sql, (_, statement) -> {
+                    statement.execute();
+                    return null;
+                });
             }
         }
     }

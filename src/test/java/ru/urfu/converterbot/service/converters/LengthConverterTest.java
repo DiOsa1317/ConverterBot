@@ -6,10 +6,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import ru.urfu.converterbot.domain.models.ConversionRate;
-import ru.urfu.converterbot.service.models.LengthType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -17,30 +19,43 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class LengthConverterTest {
 
     private LengthConverter converter;
+    private FakeConversionUnitRepository unitRepository;
 
     @BeforeEach
     void setUp() {
         var repository = new FakeConversionRateRepository();
+        unitRepository = new FakeConversionUnitRepository();
 
-        saveRate(repository, LengthType.KILOMETER, LengthType.MILE, "0.6213711922");
-        saveRate(repository, LengthType.MILE, LengthType.KILOMETER, "1.609344");
-        saveRate(repository, LengthType.METER, LengthType.CENTIMETER, "100");
-        saveRate(repository, LengthType.CENTIMETER, LengthType.METER, "0.01");
-        saveRate(repository, LengthType.INCH, LengthType.CENTIMETER, "2.54");
-        saveRate(repository, LengthType.INCH, LengthType.METER, "0.0254");
+        var meter = new ConversionUnit(1L, null, "METER", "Метр", "LENGTH", List.of());
+        var kilometer = new ConversionUnit(2L, null, "KILOMETER", "Километр", "LENGTH", List.of());
+        var mile = new ConversionUnit(3L, null, "MILE", "Миля", "LENGTH", List.of());
+        var centimeter = new ConversionUnit(4L, null, "CENTIMETER", "Сантиметр", "LENGTH", List.of());
+        var inch = new ConversionUnit(5L, null, "INCH", "Дюйм", "LENGTH", List.of());
+        unitRepository.save(meter);
+        unitRepository.save(kilometer);
+        unitRepository.save(mile);
+        unitRepository.save(centimeter);
+        unitRepository.save(inch);
 
-        converter = new LengthConverter(repository);
+        saveRate(repository, "KILOMETER", "MILE", "0.6213711922");
+        saveRate(repository, "MILE", "KILOMETER", "1.609344");
+        saveRate(repository, "METER", "CENTIMETER", "100");
+        saveRate(repository, "CENTIMETER", "METER", "0.01");
+        saveRate(repository, "INCH", "CENTIMETER", "2.54");
+        saveRate(repository, "INCH", "METER", "0.0254");
+
+        converter = new LengthConverter(repository, unitRepository);
     }
 
     private void saveRate(
             FakeConversionRateRepository repository,
-            LengthType from,
-            LengthType to,
+            String fromCode,
+            String toCode,
             String multiplier
     ) {
         repository.saveOrUpdate(new ConversionRate(
-                from.getCode(),
-                to.getCode(),
+                fromCode,
+                toCode,
                 new BigDecimal(multiplier),
                 BigDecimal.ZERO
         ));
@@ -58,15 +73,16 @@ public class LengthConverterTest {
     @DisplayName("Правильно переводит единицы длины")
     void shouldConvertLength(
             BigDecimal value,
-            String from,
-            String to,
+            String fromCode,
+            String toCode,
             BigDecimal expected
     ) {
-        BigDecimal result = converter.convert(
-                value,
-                LengthType.valueOf(from),
-                LengthType.valueOf(to)
-        );
+        ConversionUnit from = unitRepository.findByCode(fromCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + fromCode));
+        ConversionUnit to = unitRepository.findByCode(toCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + toCode));
+
+        BigDecimal result = converter.convert(value, from, to);
 
         assertEquals(0, expected.compareTo(result),
                 () -> "Ожидалось: " + expected + ", но получено: " + result);

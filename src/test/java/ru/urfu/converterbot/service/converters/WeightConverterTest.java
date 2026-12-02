@@ -6,10 +6,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import ru.urfu.converterbot.domain.models.ConversionRate;
-import ru.urfu.converterbot.service.models.WeightType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -17,29 +19,40 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class WeightConverterTest {
 
     private WeightConverter converter;
+    private FakeConversionUnitRepository unitRepository;
 
     @BeforeEach
     void setUp() {
         var repository = new FakeConversionRateRepository();
+        unitRepository = new FakeConversionUnitRepository();
 
-        saveRate(repository, WeightType.KILOGRAM, WeightType.POUND, "2.2046226218");
-        saveRate(repository, WeightType.POUND, WeightType.KILOGRAM, "0.45359237");
-        saveRate(repository, WeightType.GRAM, WeightType.KILOGRAM, "0.001");
-        saveRate(repository, WeightType.TON, WeightType.KILOGRAM, "1000");
-        saveRate(repository, WeightType.KILOGRAM, WeightType.GRAM, "1000");
+        var kilogram = new ConversionUnit(1L, null, "KILOGRAM", "Килограмм", "WEIGHT", List.of());
+        var gram = new ConversionUnit(2L, null, "GRAM", "Грамм", "WEIGHT", List.of());
+        var ton = new ConversionUnit(3L, null, "TON", "Тонна", "WEIGHT", List.of());
+        var pound = new ConversionUnit(4L, null, "POUND", "Фунт", "WEIGHT", List.of());
+        unitRepository.save(kilogram);
+        unitRepository.save(gram);
+        unitRepository.save(ton);
+        unitRepository.save(pound);
 
-        converter = new WeightConverter(repository);
+        saveRate(repository, "KILOGRAM", "POUND", "2.2046226218");
+        saveRate(repository, "POUND", "KILOGRAM", "0.45359237");
+        saveRate(repository, "GRAM", "KILOGRAM", "0.001");
+        saveRate(repository, "TON", "KILOGRAM", "1000");
+        saveRate(repository, "KILOGRAM", "GRAM", "1000");
+
+        converter = new WeightConverter(repository, unitRepository);
     }
 
     private void saveRate(
             FakeConversionRateRepository repository,
-            WeightType from,
-            WeightType to,
+            String fromCode,
+            String toCode,
             String multiplier
     ) {
         repository.saveOrUpdate(new ConversionRate(
-                from.getCode(),
-                to.getCode(),
+                fromCode,
+                toCode,
                 new BigDecimal(multiplier),
                 BigDecimal.ZERO
         ));
@@ -56,15 +69,16 @@ public class WeightConverterTest {
     @DisplayName("Правильно переводит единицы массы")
     void shouldConvertWeight(
             BigDecimal value,
-            String from,
-            String to,
+            String fromCode,
+            String toCode,
             BigDecimal expected
     ) {
-        BigDecimal result = converter.convert(
-                value,
-                WeightType.valueOf(from),
-                WeightType.valueOf(to)
-        );
+        ConversionUnit from = unitRepository.findByCode(fromCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + fromCode));
+        ConversionUnit to = unitRepository.findByCode(toCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + toCode));
+
+        BigDecimal result = converter.convert(value, from, to);
 
         assertEquals(0, expected.compareTo(result),
                 () -> "Ожидалось: " + expected + ", но получено: " + result);

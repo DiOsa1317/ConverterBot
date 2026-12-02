@@ -2,7 +2,7 @@ package ru.urfu.converterbot.service.converters;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseTestBase;
-import ru.urfu.converterbot.service.models.WeightType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 
 import java.math.BigDecimal;
 
@@ -18,9 +18,12 @@ class WeightConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsGramsToKilograms() {
-        var converter = new WeightConverter(rateRepository);
+        var converter = new WeightConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("1000"), WeightType.GRAM, WeightType.KILOGRAM);
+        ConversionUnit gram = unitRepository.findByCode("g").orElseThrow();
+        ConversionUnit kilogram = unitRepository.findByCode("kg").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("1000"), gram, kilogram);
 
         assertEquals(0, new BigDecimal("1").compareTo(result));
     }
@@ -30,9 +33,12 @@ class WeightConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsKilogramsToGrams() {
-        var converter = new WeightConverter(rateRepository);
+        var converter = new WeightConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("1"), WeightType.KILOGRAM, WeightType.GRAM);
+        ConversionUnit kilogram = unitRepository.findByCode("kg").orElseThrow();
+        ConversionUnit gram = unitRepository.findByCode("g").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("1"), kilogram, gram);
 
         assertEquals(0, new BigDecimal("1000").compareTo(result));
     }
@@ -42,9 +48,11 @@ class WeightConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsSameWeightToItself() {
-        var converter = new WeightConverter(rateRepository);
+        var converter = new WeightConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("25"), WeightType.KILOGRAM, WeightType.KILOGRAM);
+        ConversionUnit kilogram = unitRepository.findByCode("kg").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("25"), kilogram, kilogram);
 
         assertEquals(0, new BigDecimal("25").compareTo(result));
     }
@@ -54,8 +62,10 @@ class WeightConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void baseUnitIsKilogram() {
-        var converter = new WeightConverter(rateRepository);
+        var converter = new WeightConverter(rateRepository, unitRepository);
 
-        assertEquals(WeightType.KILOGRAM, converter.baseUnit());
+        ConversionUnit kilogram = unitRepository.findByCode("kg").orElseThrow();
+
+        assertEquals(kilogram, converter.baseUnit());
     }
 }

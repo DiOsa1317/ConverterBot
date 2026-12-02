@@ -1,30 +1,26 @@
 package ru.urfu.converterbot.service.models.fakeClasses;
 
-import ru.urfu.converterbot.db.repository.CustomConversionRepositoryImpl;
 import ru.urfu.converterbot.domain.models.CustomConversion;
+import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Заглушка {@link CustomConversionRepositoryImpl} для тестов.
- * Все методы бесполезны (no-op), не хранят ничего.
+ * Заглушка {@link CustomConversionRepository} для тестов.
+ * Все методы бесполезны (no-op), не хранят ничего в БД.
  */
-public class FakeCustomConversionRepository extends CustomConversionRepositoryImpl {
+public class FakeCustomConversionRepository implements CustomConversionRepository {
     private final List<CustomConversion> conversions = new ArrayList<>();
-
-    public FakeCustomConversionRepository() {
-        super(null);
-    }
 
     @Override
     public boolean save(CustomConversion conversion) {
         conversions.removeIf(existing ->
                 existing.chatId() == conversion.chatId()
-                        && existing.fromUnit().equals(conversion.fromUnit())
-                        && existing.toUnit().equals(conversion.toUnit())
-                        
+                        && existing.fromUnitId() == conversion.fromUnitId()
+                        && existing.toUnitId() == conversion.toUnitId()
         );
 
         conversions.add(conversion);
@@ -33,12 +29,12 @@ public class FakeCustomConversionRepository extends CustomConversionRepositoryIm
 
     @Override
     public Optional<CustomConversion> findByChatIdFromAndAndTo(
-            long chatId, String from, String to) {
-
+            long chatId, long from, long to
+    ) {
         return conversions.stream()
                 .filter(conversion -> conversion.chatId() == chatId)
-                .filter(conversion -> conversion.fromUnit().equals(from))
-                .filter(conversion -> conversion.toUnit().equals(to))
+                .filter(conversion -> conversion.fromUnitId() == from)
+                .filter(conversion -> conversion.toUnitId() == to)
                 .findFirst();
     }
 
@@ -51,13 +47,27 @@ public class FakeCustomConversionRepository extends CustomConversionRepositoryIm
 
     @Override
     public boolean deleteByChatIdAndFromAndTo(
-            long chatId, String from, String to) {
-
+            long chatId, long from, long to
+    ) {
         return conversions.removeIf(conversion ->
                 conversion.chatId() == chatId
-                        && conversion.fromUnit().equals(from)
-                        && conversion.toUnit().equals(to)
+                        && conversion.fromUnitId() == from
+                        && conversion.toUnitId() == to
         );
+    }
+
+    @Override
+    public boolean updateCustomConversion(
+            long chatId, long from, long to, BigDecimal rate
+    ) {
+        for (int i = 0; i < conversions.size(); i++) {
+            var c = conversions.get(i);
+            if (c.chatId() == chatId && c.fromUnitId() == from && c.toUnitId() == to) {
+                conversions.set(i, new CustomConversion(from, to, rate, chatId));
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -66,12 +76,15 @@ public class FakeCustomConversionRepository extends CustomConversionRepositoryIm
 
         for (CustomConversion conversion : conversions) {
             if (conversion.chatId() == chatId) {
-                if (!unitNames.contains(conversion.fromUnit())) {
-                    unitNames.add(conversion.fromUnit());
+                // We don't have unit names stored in CustomConversion, just IDs
+                // Return the IDs as strings for compatibility
+                String fromId = String.valueOf(conversion.fromUnitId());
+                String toId = String.valueOf(conversion.toUnitId());
+                if (!unitNames.contains(fromId)) {
+                    unitNames.add(fromId);
                 }
-
-                if (!unitNames.contains(conversion.toUnit())) {
-                    unitNames.add(conversion.toUnit());
+                if (!unitNames.contains(toId)) {
+                    unitNames.add(toId);
                 }
             }
         }

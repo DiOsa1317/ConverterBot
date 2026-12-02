@@ -4,12 +4,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import ru.urfu.converterbot.service.models.CurrencyType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeHttpClient;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeHttpResponse;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,16 +31,30 @@ class CurrencyRateServiceTest {
             """;
 
     private FakeConversionRateRepository rateRepository;
+    private FakeConversionUnitRepository unitRepository;
 
     @BeforeEach
     void setUp() {
         rateRepository = new FakeConversionRateRepository();
+        unitRepository = new FakeConversionUnitRepository();
+
+        var usd = new ConversionUnit(1L, null, "USD", "Доллар США", "CURRENCY", List.of());
+        var eur = new ConversionUnit(2L, null, "EUR", "Евро", "CURRENCY", List.of());
+        var rub = new ConversionUnit(3L, null, "RUB", "Российский рубль", "CURRENCY", List.of());
+        var cny = new ConversionUnit(4L, null, "CNY", "Китайский юань", "CURRENCY", List.of());
+        var kzt = new ConversionUnit(5L, null, "KZT", "Казахстанский тенге", "CURRENCY", List.of());
+        unitRepository.save(usd);
+        unitRepository.save(eur);
+        unitRepository.save(rub);
+        unitRepository.save(cny);
+        unitRepository.save(kzt);
     }
 
     private CurrencyRateService createServiceWithResponse(int statusCode, String body) {
         var response = new FakeHttpResponse(statusCode, body);
 
         return new CurrencyRateService(
+                unitRepository,
                 rateRepository,
                 new FakeHttpClient(response)
         );
@@ -46,6 +62,7 @@ class CurrencyRateServiceTest {
 
     private CurrencyRateService createServiceWithException(IOException exception) {
         return new CurrencyRateService(
+                unitRepository,
                 rateRepository,
                 new FakeHttpClient(exception)
         );
@@ -68,11 +85,11 @@ class CurrencyRateServiceTest {
         assertFalse(savedRates.isEmpty(), "Курсы должны сохраниться в репозитории");
 
         // Проверяем, что курсы сохранены для всех валют.
-        for (var from : CurrencyType.values()) {
-            for (var to : CurrencyType.values()) {
+        for (var from : unitRepository.findAllStandard()) {
+            for (var to : unitRepository.findAllStandard()) {
                 assertTrue(
-                        rateRepository.findByCodes(from.getCode(), to.getCode()).isPresent(),
-                        "Отсутствует курс " + from + " -> " + to
+                        rateRepository.findByCodes(from.code(), to.code()).isPresent(),
+                        "Отсутствует курс " + from.code() + " -> " + to.code()
                 );
             }
         }

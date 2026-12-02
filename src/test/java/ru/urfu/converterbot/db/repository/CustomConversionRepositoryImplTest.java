@@ -1,25 +1,57 @@
 package ru.urfu.converterbot.db.repository;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.converterbot.db.DatabaseTestBase;
+import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.DatabaseInitializer;
+import ru.urfu.converterbot.db.TestDatabaseConnection;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.models.CustomConversion;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Тесты репозитория пользовательских конверсий {@link CustomConversionRepositoryImpl}.
  */
-class CustomConversionRepositoryImplTest extends DatabaseTestBase {
+class CustomConversionRepositoryImplTest {
+
+    private CustomConversionRepositoryImpl customRepository;
+    private ConversionUnitRepositoryImpl unitRepository;
+    private DatabaseConnection db;
+
+    @BeforeEach
+    void setUp() throws SQLException {
+        String url = "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
+        db = new TestDatabaseConnection(url, "sa", "");
+        new DatabaseInitializer(db).initSchema();
+        unitRepository = new ConversionUnitRepositoryImpl(db);
+        customRepository = new CustomConversionRepositoryImpl(db);
+
+        // Создаём тестовые единицы
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+    }
 
     /**
      * Проверяет сохранение новой пользовательской конверсии.
      */
     @Test
     void saveReturnsTrue() {
-        var conversion = new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L);
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+
+        var conversion = new CustomConversion(fromId, toId, new BigDecimal("300"), 1L);
 
         assertTrue(customRepository.save(conversion));
     }
@@ -29,7 +61,16 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void saveDuplicateReturnsFalse() {
-        var conversion = new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L);
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+
+        var conversion = new CustomConversion(fromId, toId, new BigDecimal("300"), 1L);
 
         assertTrue(customRepository.save(conversion));
         assertFalse(customRepository.save(conversion));
@@ -40,14 +81,23 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void findByChatIdFromAndToReturnsSavedConversion() {
-        var conversion = new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L);
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+
+        var conversion = new CustomConversion(fromId, toId, new BigDecimal("300"), 1L);
         customRepository.save(conversion);
 
-        var found = customRepository.findByChatIdFromAndAndTo(1L, "cookie", "calorie");
+        var found = customRepository.findByChatIdFromAndAndTo(1L, fromId, toId);
 
         assertTrue(found.isPresent());
-        assertEquals("cookie", found.get().fromUnit());
-        assertEquals("calorie", found.get().toUnit());
+        assertEquals(fromId, found.get().fromUnitId());
+        assertEquals(toId, found.get().toUnitId());
         assertEquals(0, new BigDecimal("300").compareTo(found.get().rate()));
     }
 
@@ -56,13 +106,22 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void findAllOutgoingReturnsUserConversions() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
-        customRepository.save(new CustomConversion("step", "meter", new BigDecimal("0.75"), 2L));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
+        customRepository.save(new CustomConversion(toId, fromId, new BigDecimal("0.75"), 2L));
 
         List<CustomConversion> conversions = customRepository.findAllOutgoing(1L);
 
         assertEquals(1, conversions.size());
-        assertEquals("cookie", conversions.get(0).fromUnit());
+        assertEquals(fromId, conversions.get(0).fromUnitId());
     }
 
     /**
@@ -70,10 +129,19 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void deleteByChatIdAndFromAndToRemovesConversion() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
 
-        assertTrue(customRepository.deleteByChatIdAndFromAndTo(1L, "cookie", "calorie"));
-        assertTrue(customRepository.findByChatIdFromAndAndTo(1L, "cookie", "calorie").isEmpty());
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
+
+        assertTrue(customRepository.deleteByChatIdAndFromAndTo(1L, fromId, toId));
+        assertTrue(customRepository.findByChatIdFromAndAndTo(1L, fromId, toId).isEmpty());
     }
 
     /**
@@ -81,11 +149,20 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void updateCustomConversionChangesRate() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
 
-        assertTrue(customRepository.updateCustomConversion(1L, "cookie", "calorie", new BigDecimal("350")));
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
 
-        var updated = customRepository.findByChatIdFromAndAndTo(1L, "cookie", "calorie");
+        assertTrue(customRepository.updateCustomConversion(1L, fromId, toId, new BigDecimal("350")));
+
+        var updated = customRepository.findByChatIdFromAndAndTo(1L, fromId, toId);
         assertTrue(updated.isPresent());
         assertEquals(0, new BigDecimal("350").compareTo(updated.get().rate()));
     }
@@ -95,8 +172,22 @@ class CustomConversionRepositoryImplTest extends DatabaseTestBase {
      */
     @Test
     void findAllUnitNamesReturnsDistinctNames() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
-        customRepository.save(new CustomConversion("cookie", "cup", new BigDecimal("2"), 1L));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cup", "cup", "CUSTOM", List.of()));
+        var cookieId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var calorieId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+        var cupId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cup"))
+                .findFirst()
+                .orElseThrow().id();
+
+        customRepository.save(new CustomConversion(cookieId, calorieId, new BigDecimal("300"), 1L));
+        customRepository.save(new CustomConversion(cookieId, cupId, new BigDecimal("2"), 1L));
 
         List<String> names = customRepository.findAllUnitNames(1L);
 

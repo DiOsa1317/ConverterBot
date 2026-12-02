@@ -2,7 +2,7 @@ package ru.urfu.converterbot.service.converters;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseTestBase;
-import ru.urfu.converterbot.service.models.TemperatureType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 
 import java.math.BigDecimal;
 
@@ -18,9 +18,12 @@ class TemperatureConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsCelsiusToFahrenheit() {
-        var converter = new TemperatureConverter(rateRepository);
+        var converter = new TemperatureConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("0"), TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT);
+        ConversionUnit celsius = unitRepository.findByCode("°C").orElseThrow();
+        ConversionUnit fahrenheit = unitRepository.findByCode("°F").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("0"), celsius, fahrenheit);
 
         assertEquals(0, new BigDecimal("32").compareTo(result));
     }
@@ -30,9 +33,12 @@ class TemperatureConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsOneHundredCelsiusToFahrenheit() {
-        var converter = new TemperatureConverter(rateRepository);
+        var converter = new TemperatureConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("100"), TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT);
+        ConversionUnit celsius = unitRepository.findByCode("°C").orElseThrow();
+        ConversionUnit fahrenheit = unitRepository.findByCode("°F").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("100"), celsius, fahrenheit);
 
         assertEquals(0, new BigDecimal("212").compareTo(result));
     }
@@ -42,9 +48,12 @@ class TemperatureConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsCelsiusToKelvin() {
-        var converter = new TemperatureConverter(rateRepository);
+        var converter = new TemperatureConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("0"), TemperatureType.CELSIUS, TemperatureType.KELVIN);
+        ConversionUnit celsius = unitRepository.findByCode("°C").orElseThrow();
+        ConversionUnit kelvin = unitRepository.findByCode("K").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("0"), celsius, kelvin);
 
         assertEquals(0, new BigDecimal("273.15").compareTo(result));
     }
@@ -54,9 +63,11 @@ class TemperatureConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void convertsSameTemperatureToItself() {
-        var converter = new TemperatureConverter(rateRepository);
+        var converter = new TemperatureConverter(rateRepository, unitRepository);
 
-        BigDecimal result = converter.convert(new BigDecimal("25"), TemperatureType.CELSIUS, TemperatureType.CELSIUS);
+        ConversionUnit celsius = unitRepository.findByCode("°C").orElseThrow();
+
+        BigDecimal result = converter.convert(new BigDecimal("25"), celsius, celsius);
 
         assertEquals(0, new BigDecimal("25").compareTo(result));
     }
@@ -66,8 +77,10 @@ class TemperatureConverterIntegrationTest extends DatabaseTestBase {
      */
     @Test
     void baseUnitIsCelsius() {
-        var converter = new TemperatureConverter(rateRepository);
+        var converter = new TemperatureConverter(rateRepository, unitRepository);
 
-        assertEquals(TemperatureType.CELSIUS, converter.baseUnit());
+        ConversionUnit celsius = unitRepository.findByCode("°C").orElseThrow();
+
+        assertEquals(celsius, converter.baseUnit());
     }
 }
