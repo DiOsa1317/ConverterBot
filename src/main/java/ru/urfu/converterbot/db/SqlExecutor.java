@@ -1,5 +1,7 @@
 package ru.urfu.converterbot.db;
 
+import org.h2.jdbcx.JdbcConnectionPool;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -7,10 +9,7 @@ import java.sql.SQLException;
 /**
  * Утилита для выполнения SQL-запросов.
  */
-public final class SqlExecutor {
-
-    private SqlExecutor() {
-    }
+public final class SqlExecutor implements AutoCloseable {
 
     /**
      * Функция выполнения SQL-запроса.
@@ -32,26 +31,32 @@ public final class SqlExecutor {
                 throws SQLException;
     }
 
+    private final JdbcConnectionPool pool;
+
+    public SqlExecutor(DatabaseConfig dbConfig) {
+        this.pool = JdbcConnectionPool.create(
+                dbConfig.jdbcUrl, dbConfig.jdbcUser, dbConfig.jdbcPassword);
+    }
+
     /**
-     * Выполняет SQL-запрос и закрывает использованные ресурсы.
+     * Выполняет SQL-запрос и возвращает соединение в пул.
      *
-     * @param dbConnection источник подключений к базе данных
      * @param sql SQL-запрос
      * @param action действие над подключением и запросом
      * @param <T> тип результата
      * @return результат выполнения действия
      * @throws SQLException при ошибке SQL
      */
-    public static <T> T execute(
-            DatabaseConnection dbConnection,
-            String sql,
-            SqlFunction<T> action
-    ) throws SQLException {
-
-        try (Connection connection = dbConnection.getConnection();
+    public <T> T execute(String sql, SqlFunction<T> action) throws SQLException {
+        try (Connection connection = pool.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             return action.apply(connection, statement);
         }
+    }
+
+    @Override
+    public void close() {
+        pool.dispose();
     }
 }

@@ -2,7 +2,6 @@ package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.domain.models.ConversionRate;
 import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
@@ -19,10 +18,10 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
     private static final Logger logger =
             LoggerFactory.getLogger(ConversionRateRepositoryImpl.class);
 
-    private final DatabaseConnection dbConnection;
+    private final SqlExecutor sqlExecutor;
 
-    public ConversionRateRepositoryImpl(DatabaseConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    public ConversionRateRepositoryImpl(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     @Override
@@ -39,7 +38,7 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setString(1, fromCode);
                 statement.setString(2, toCode);
 
@@ -74,7 +73,7 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 List<ConversionRate> rates = new ArrayList<>();
 
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -111,7 +110,7 @@ public class ConversionRateRepositoryImpl implements ConversionRateRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 connection.setAutoCommit(false);
 
                 try {

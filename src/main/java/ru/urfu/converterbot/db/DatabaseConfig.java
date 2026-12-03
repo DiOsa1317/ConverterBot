@@ -3,25 +3,22 @@ package ru.urfu.converterbot.db;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.util.Properties;
 
 /**
  *  Подключение к встроенной БД H2.
  * */
-public class DatabaseConnection {
+public class DatabaseConfig {
 
-    private final String jdbcUrl;
-    private final String jdbcUser;
-    private final String jdbcPassword;
+    public final String jdbcUrl;
+    public final String jdbcUser;
+    public final String jdbcPassword;
 
-    public DatabaseConnection() {
+    public DatabaseConfig() {
         this("config.properties");
     }
 
-    public DatabaseConnection(String configFileName) {
+    public DatabaseConfig(String configFileName) {
         var properties = new Properties();
         try (InputStream input = new FileInputStream(configFileName)) {
             properties.load(input);
@@ -33,14 +30,9 @@ public class DatabaseConnection {
         this.jdbcPassword = properties.getProperty("db.password", "");
     }
 
-    public DatabaseConnection(String jdbcUrl, String jdbcUser, String jdbcPassword) {
+    public DatabaseConfig(String jdbcUrl, String jdbcUser, String jdbcPassword) {
         this.jdbcUrl = jdbcUrl;
         this.jdbcUser = jdbcUser;
         this.jdbcPassword = jdbcPassword;
-    }
-
-    /** Подключается к базе данных */
-    public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPassword);
     }
 }

@@ -1,10 +1,11 @@
 package ru.urfu.converterbot.db.repository;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.DatabaseConfig;
 import ru.urfu.converterbot.db.DatabaseInitializer;
-import ru.urfu.converterbot.db.TestDatabaseConnection;
+import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.models.CustomConversion;
 
@@ -22,19 +23,25 @@ class CustomConversionRepositoryImplTest {
 
     private CustomConversionRepositoryImpl customRepository;
     private ConversionUnitRepositoryImpl unitRepository;
-    private DatabaseConnection db;
+    private DatabaseConfig db;
+    private SqlExecutor sqlExecutor;
 
     @BeforeEach
     void setUp() throws SQLException {
         String url = "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
-        db = new TestDatabaseConnection(url, "sa", "");
-        new DatabaseInitializer(db).initSchema();
-        unitRepository = new ConversionUnitRepositoryImpl(db);
-        customRepository = new CustomConversionRepositoryImpl(db);
+        db = new DatabaseConfig(url, "sa", "");
+        sqlExecutor = new SqlExecutor(db);
+        new DatabaseInitializer(sqlExecutor).initSchema();
+        unitRepository = new ConversionUnitRepositoryImpl(sqlExecutor);
+        customRepository = new CustomConversionRepositoryImpl(sqlExecutor);
 
-        // Создаём тестовые единицы
         unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
         unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+    }
+
+    @AfterEach
+    void tearDown() {
+        sqlExecutor.close();
     }
 
     /**
