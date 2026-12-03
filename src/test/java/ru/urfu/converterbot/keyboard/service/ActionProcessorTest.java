@@ -38,7 +38,7 @@ class ActionProcessorTest {
         var customRepo = new FakeCustomConversionRepository();
         var conversionDataService = new ConversionDataService(customRepo, historyRepository, unitRepository);
         processor = new ActionProcessor(stateService,
-                new KeyboardFactory(unitRepository), (_, msg) -> "RESULT:" + msg,
+                new KeyboardFactory(unitRepository), (chatId, msg) -> "RESULT:" + msg,
                 conversionDataService);
     }
 
@@ -127,7 +127,7 @@ class ActionProcessorTest {
         var otherCustomRepo = new FakeCustomConversionRepository();
         var otherConversionDataService = new ConversionDataService(otherCustomRepo, otherHistoryRepository, otherUnitRepository);
         var otherProcessor = new ActionProcessor(new ConversionStateService(), new KeyboardFactory(otherUnitRepository),
-                (_, msg) -> "RESULT:" + msg, otherConversionDataService);
+                (chatId, msg) -> "RESULT:" + msg, otherConversionDataService);
         otherHistoryRepository.save(2L, "100 USD to RUB", "8434.1400 RUB");
 
         var reply = otherProcessor.handle(1L, "HISTORY");

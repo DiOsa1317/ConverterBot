@@ -25,7 +25,7 @@ public class DatabaseInitializer {
 
         for (String sql : schema.split(";")) {
             if (!sql.isBlank()) {
-                SqlExecutor.execute(databaseConnection, sql, (_, statement) -> {
+                SqlExecutor.execute(databaseConnection, sql, (databaseConnection, statement) -> {
                     statement.execute();
                     return null;
                 });

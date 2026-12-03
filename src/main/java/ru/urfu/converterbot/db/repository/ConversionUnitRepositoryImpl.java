@@ -124,7 +124,7 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
     public boolean isEmpty() {
         var sql = "SELECT COUNT(*) FROM conversion_units";
         try {
-            return SqlExecutor.execute(dbConnection, sql, (_, statement) -> {
+            return SqlExecutor.execute(dbConnection, sql, (conn, statement) -> {
                 try (var resultSet = statement.executeQuery()) {
                     if (!resultSet.next()) {
                         return true;

@@ -40,7 +40,7 @@ class TextProcessorTest {
         var conversionDataService = new ConversionDataService(customRepo, historyRepository, unitRepository);
         var customConverter = new CustomConverter(customRepo);
         processor = new TextProcessor(stateService, new KeyboardFactory(unitRepository),
-                (_, msg) -> "converted:" + msg, new BotMessageFormatter(),
+                (chatId, msg) -> "converted:" + msg, new BotMessageFormatter(),
                 conversionDataService, customConverter);
     }
 
