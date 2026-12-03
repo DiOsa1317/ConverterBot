@@ -8,7 +8,9 @@ import ru.urfu.converterbot.domain.models.CustomConversion;
 
 public interface CustomConversionRepository {
     /**
-     * Сохраняет новый кастомный перевод
+     * Сохраняет новый кастомный перевод.
+     * Возвращает false, если перевод уже существует (нарушение UNIQUE-констрейнта)
+     * или при ошибке SQL.
      *
      * @param conversion данные о кастомном переводе
      * @return true, если операция успешно выполнена
@@ -48,13 +50,14 @@ public interface CustomConversionRepository {
     );
 
     /**
-     * Обновляет кастомный перевод пользователя.
+     * Обновляет курс кастомного перевода пользователя.
+     * Возвращает false, если перевод не найден или при ошибке SQL.
      *
      * @param chatId ID чата
      * @param from исходная единица
      * @param to целевая единица
      * @param rate новый курс
-     * @return true, если перевод удалён
+     * @return true, если перевод обновлён
      */
     boolean updateCustomConversion(
             long chatId, long from, long to, BigDecimal rate
