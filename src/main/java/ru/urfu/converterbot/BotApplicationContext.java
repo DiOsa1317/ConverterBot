@@ -66,7 +66,6 @@ public class BotApplicationContext {
         this.weightConverter = new WeightConverter(rateRepository, unitRepository);
         this.temperatureConverter = new TemperatureConverter(rateRepository, unitRepository);
         this.customConverter = new CustomConverter(customConversionRepository);
-        this.currencyRateService.start();
 
         this.clientInputParser = new ClientInputParser(unitRepository);
         this.botService = new BotService(
@@ -101,6 +100,10 @@ public class BotApplicationContext {
                 botService,
                 conversionDataService
         );
+    }
+
+    public void start() {
+        currencyRateService.start();
     }
 
     public void close() {

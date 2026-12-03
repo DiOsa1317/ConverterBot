@@ -33,6 +33,7 @@ public class BotApplication {
 
             var dbConnection = new DatabaseConfig();
             var context = new BotApplicationContext(dbConnection);
+            context.start();
             var botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
 
             var keyBotToken = config.getProperty(configuration.keyBotToken());
