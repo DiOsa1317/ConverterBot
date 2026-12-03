@@ -8,6 +8,7 @@ import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotMessageFormatter;
 import ru.urfu.converterbot.service.ConversionDataService;
+import ru.urfu.converterbot.service.HistoryDataService;
 import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
@@ -37,11 +38,12 @@ class TextProcessorTest {
         var unitRepository = new FakeConversionUnitRepository();
         var customRepo = new FakeCustomConversionRepository();
         var historyRepository = new FakeConversionHistoryRepository();
-        var conversionDataService = new ConversionDataService(customRepo, historyRepository, unitRepository);
+        var conversionDataService = new ConversionDataService(customRepo, unitRepository);
+        var historyDataService = new HistoryDataService(historyRepository);
         var customConverter = new CustomConverter(customRepo);
         processor = new TextProcessor(stateService, new KeyboardFactory(unitRepository),
                 (chatId, msg) -> "converted:" + msg, new BotMessageFormatter(),
-                conversionDataService, customConverter);
+                conversionDataService, historyDataService, customConverter);
     }
 
     /**

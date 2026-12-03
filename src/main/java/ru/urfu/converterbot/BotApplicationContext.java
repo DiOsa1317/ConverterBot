@@ -30,6 +30,7 @@ public class BotApplicationContext {
 
     public final BotService botService;
     public final ConversionDataService conversionDataService;
+    public final HistoryDataService historyDataService;
     public final BotMessageFormatter botMessageFormatter;
     public final ClientInputParser clientInputParser;
     public final ConversionStateService stateService;
@@ -81,9 +82,10 @@ public class BotApplicationContext {
 
         this.conversionDataService = new ConversionDataService(
                 customConversionRepository,
-                historyRepository,
                 unitRepository
         );
+
+        this.historyDataService = new HistoryDataService(historyRepository);
 
         this.textProcessor = new TextProcessor(
                 stateService,
@@ -91,6 +93,7 @@ public class BotApplicationContext {
                 botService,
                 botMessageFormatter,
                 conversionDataService,
+                historyDataService,
                 customConverter
         );
 
@@ -98,7 +101,8 @@ public class BotApplicationContext {
                 stateService,
                 keyboardFactory,
                 botService,
-                conversionDataService
+                conversionDataService,
+                historyDataService
         );
     }
 
