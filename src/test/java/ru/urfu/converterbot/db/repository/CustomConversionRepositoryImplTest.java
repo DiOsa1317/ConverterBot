@@ -1,5 +1,6 @@
 package ru.urfu.converterbot.db.repository;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.DatabaseConfig;
@@ -23,19 +24,24 @@ class CustomConversionRepositoryImplTest {
     private CustomConversionRepositoryImpl customRepository;
     private ConversionUnitRepositoryImpl unitRepository;
     private DatabaseConfig db;
+    private SqlExecutor sqlExecutor;
 
     @BeforeEach
     void setUp() throws SQLException {
         String url = "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
         db = new DatabaseConfig(url, "sa", "");
-        var sqlExecutor = new SqlExecutor(db);
+        sqlExecutor = new SqlExecutor(db);
         new DatabaseInitializer(sqlExecutor).initSchema();
         unitRepository = new ConversionUnitRepositoryImpl(sqlExecutor);
         customRepository = new CustomConversionRepositoryImpl(sqlExecutor);
 
-        // Создаём тестовые единицы
         unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
         unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+    }
+
+    @AfterEach
+    void tearDown() {
+        sqlExecutor.close();
     }
 
     /**

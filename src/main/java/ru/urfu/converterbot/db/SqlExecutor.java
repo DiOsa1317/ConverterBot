@@ -1,14 +1,15 @@
 package ru.urfu.converterbot.db;
 
+import org.h2.jdbcx.JdbcConnectionPool;
+
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 /**
  * Утилита для выполнения SQL-запросов.
  */
-public final class SqlExecutor {
+public final class SqlExecutor implements AutoCloseable {
 
     /**
      * Функция выполнения SQL-запроса.
@@ -30,14 +31,15 @@ public final class SqlExecutor {
                 throws SQLException;
     }
 
-    private final DatabaseConfig dbConfig;
+    private final JdbcConnectionPool pool;
 
     public SqlExecutor(DatabaseConfig dbConfig) {
-        this.dbConfig = dbConfig;
+        this.pool = JdbcConnectionPool.create(
+                dbConfig.jdbcUrl, dbConfig.jdbcUser, dbConfig.jdbcPassword);
     }
 
     /**
-     * Выполняет SQL-запрос и закрывает использованные ресурсы.
+     * Выполняет SQL-запрос и возвращает соединение в пул.
      *
      * @param sql SQL-запрос
      * @param action действие над подключением и запросом
@@ -46,11 +48,15 @@ public final class SqlExecutor {
      * @throws SQLException при ошибке SQL
      */
     public <T> T execute(String sql, SqlFunction<T> action) throws SQLException {
-        try (Connection connection = DriverManager.getConnection(
-                     dbConfig.jdbcUrl, dbConfig.jdbcUser, dbConfig.jdbcPassword);
+        try (Connection connection = pool.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             return action.apply(connection, statement);
         }
+    }
+
+    @Override
+    public void close() {
+        pool.dispose();
     }
 }

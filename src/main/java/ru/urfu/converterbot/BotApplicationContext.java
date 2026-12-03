@@ -15,6 +15,7 @@ import java.sql.SQLException;
 
 public class BotApplicationContext {
 
+    public final SqlExecutor sqlExecutor;
     public final ConversionUnitRepository unitRepository;
     public final ConversionRateRepository rateRepository;
     public final CustomConversionRepository customConversionRepository;
@@ -38,6 +39,7 @@ public class BotApplicationContext {
 
     public BotApplicationContext(DatabaseConfig dbConnection) throws SQLException {
         var sqlExecutor = new SqlExecutor(dbConnection);
+        this.sqlExecutor = sqlExecutor;
 
         new DatabaseInitializer(sqlExecutor).initSchema();
 
@@ -99,5 +101,9 @@ public class BotApplicationContext {
                 botService,
                 conversionDataService
         );
+    }
+
+    public void close() {
+        sqlExecutor.close();
     }
 }

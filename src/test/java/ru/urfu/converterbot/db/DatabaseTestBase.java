@@ -1,5 +1,6 @@
 package ru.urfu.converterbot.db;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import ru.urfu.converterbot.BotApplicationContext;
 import ru.urfu.converterbot.BotLogic;
@@ -22,7 +23,6 @@ public abstract class DatabaseTestBase {
     @BeforeEach
     void initDatabase() throws SQLException {
         db = new DatabaseConfig("jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
-        new DatabaseInitializer(new SqlExecutor(db)).initSchema();
 
         context = new BotApplicationContext(db);
         botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
@@ -31,5 +31,10 @@ public abstract class DatabaseTestBase {
         rateRepository = context.rateRepository;
         historyRepository = context.historyRepository;
         customRepository = context.customConversionRepository;
+    }
+
+    @AfterEach
+    void closeDatabase() {
+        context.close();
     }
 }
