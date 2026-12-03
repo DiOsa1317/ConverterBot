@@ -2,7 +2,6 @@ package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.domain.models.ConversionHistory;
 import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
@@ -22,10 +21,10 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
     private static final Logger logger =
             LoggerFactory.getLogger(ConversionHistoryRepositoryImpl.class);
 
-    private final DatabaseConnection dbConnection;
+    private final SqlExecutor sqlExecutor;
 
-    public ConversionHistoryRepositoryImpl(DatabaseConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    public ConversionHistoryRepositoryImpl(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     @Override 
@@ -36,7 +35,7 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 bindSave(statement, chatId, input, result);
                 return statement.executeUpdate() > 0;
             });
@@ -59,7 +58,7 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 bindFindPage(statement, chatId, limit, offset);
 
                 var resultSet = statement.executeQuery();
@@ -87,7 +86,7 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setLong(1, chatId);
 
                 var resultSet = statement.executeQuery();
@@ -112,7 +111,7 @@ public class ConversionHistoryRepositoryImpl implements ConversionHistoryReposit
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setLong(1, chatId);
                 return statement.executeUpdate() > 0;
             });            

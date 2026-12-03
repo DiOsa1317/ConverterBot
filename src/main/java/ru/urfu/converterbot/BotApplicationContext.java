@@ -1,7 +1,8 @@
 package ru.urfu.converterbot;
 
-import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.DatabaseConfig;
 import ru.urfu.converterbot.db.DatabaseInitializer;
+import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.db.StandardConversionDataInitializer;
 import ru.urfu.converterbot.db.repository.*;
 import ru.urfu.converterbot.domain.repository.*;
@@ -14,7 +15,6 @@ import java.sql.SQLException;
 
 public class BotApplicationContext {
 
-    public final DatabaseConnection dbConnection;
     public final ConversionUnitRepository unitRepository;
     public final ConversionRateRepository rateRepository;
     public final CustomConversionRepository customConversionRepository;
@@ -36,17 +36,19 @@ public class BotApplicationContext {
     public final TextProcessor textProcessor;
     public final ActionProcessor actionProcessor;
 
-    public BotApplicationContext(DatabaseConnection dbConnection) throws SQLException {
-        this.dbConnection = dbConnection;
+    public BotApplicationContext(DatabaseConfig dbConnection) throws SQLException {
+        var sqlExecutor = new SqlExecutor(dbConnection);
 
-        new DatabaseInitializer(dbConnection).initSchema();
+        new DatabaseInitializer(sqlExecutor).initSchema();
 
-        this.unitRepository = new ConversionUnitRepositoryImpl(dbConnection);
-        this.rateRepository = new ConversionRateRepositoryImpl(dbConnection);
-        this.customConversionRepository = new CustomConversionRepositoryImpl(dbConnection);
-        this.historyRepository = new ConversionHistoryRepositoryImpl(dbConnection);
+        this.unitRepository = new ConversionUnitRepositoryImpl(sqlExecutor);
+        this.rateRepository = new ConversionRateRepositoryImpl(sqlExecutor);
+        this.customConversionRepository = new CustomConversionRepositoryImpl(sqlExecutor);
+        this.historyRepository = new ConversionHistoryRepositoryImpl(sqlExecutor);
 
-        new StandardConversionDataInitializer(dbConnection).initialize();
+        if( this.unitRepository.isEmpty()) {
+            new StandardConversionDataInitializer(sqlExecutor).initialize();
+        }
 
         this.botMessageFormatter = new BotMessageFormatter();
         this.stateService = new ConversionStateService();

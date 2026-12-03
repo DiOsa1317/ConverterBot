@@ -20,15 +20,15 @@ public class StandardConversionDataInitializer {
     private static final String DATA_FILE =
             "/db/standard_conversion_data.sql";
 
-    private final DatabaseConnection dbConnection;
+    private final SqlExecutor sqlExecutor;
 
     /**
      * Создаёт инициализатор стандартных данных.
      *
-     * @param dbConnection подключение к базе данных
+     * @param sqlExecutor исполнитель SQL-запросов
      */
-    public StandardConversionDataInitializer(DatabaseConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    public StandardConversionDataInitializer(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     /**
@@ -40,8 +40,7 @@ public class StandardConversionDataInitializer {
         String sql = loadSqlFile();
 
         try {
-            SqlExecutor.execute(
-                    dbConnection,
+            sqlExecutor.execute(
                     "SELECT 1",
                     (connection, statement) -> {
                         connection.setAutoCommit(false);

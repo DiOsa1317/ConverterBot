@@ -10,10 +10,10 @@ import java.sql.SQLException;
  */
 public class DatabaseInitializer {
 
-    private final DatabaseConnection databaseConnection;
+    private final SqlExecutor sqlExecutor;
 
-    public DatabaseInitializer(DatabaseConnection databaseConnection) {
-        this.databaseConnection = databaseConnection;
+    public DatabaseInitializer(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     /**
@@ -25,7 +25,7 @@ public class DatabaseInitializer {
 
         for (String sql : schema.split(";")) {
             if (!sql.isBlank()) {
-                SqlExecutor.execute(databaseConnection, sql, (databaseConnection, statement) -> {
+                sqlExecutor.execute(sql, (connection, statement) -> {
                     statement.execute();
                     return null;
                 });

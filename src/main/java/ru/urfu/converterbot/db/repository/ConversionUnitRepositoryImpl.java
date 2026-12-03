@@ -2,7 +2,6 @@ package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
@@ -19,19 +18,15 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
     private static final Logger logger =
             LoggerFactory.getLogger(ConversionUnitRepositoryImpl.class);
 
-    private final DatabaseConnection dbConnection;
+    private final SqlExecutor sqlExecutor;
 
-    public ConversionUnitRepositoryImpl(DatabaseConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    public ConversionUnitRepositoryImpl(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     @Override
     public Optional<ConversionUnit> findByCode(String code) {
-        return findOne("""
-                SELECT id, chat_id, code, name, category, aliases
-                FROM conversion_units
-                WHERE code = ? AND chat_id IS NULL
-                """, code);
+        return findOne(code);
     }
 
     public Optional<ConversionUnit> findByCodeAndChatId(String code, long chatId) {
@@ -42,7 +37,7 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setString(1, code);
                 statement.setLong(2, chatId);
 
@@ -59,9 +54,13 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
         }
     }
 
-    private Optional<ConversionUnit> findOne(String sql, String code) {
+    private Optional<ConversionUnit> findOne(String code) {
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute("""
+                    SELECT id, chat_id, code, name, category, aliases
+                    FROM conversion_units
+                    WHERE code = ? AND chat_id IS NULL
+                    """, (connection, statement) -> {
                 statement.setString(1, code);
 
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -124,7 +123,7 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
     public boolean isEmpty() {
         var sql = "SELECT COUNT(*) FROM conversion_units";
         try {
-            return SqlExecutor.execute(dbConnection, sql, (conn, statement) -> {
+            return sqlExecutor.execute(sql, (conn, statement) -> {
                 try (var resultSet = statement.executeQuery()) {
                     if (!resultSet.next()) {
                         return true;
@@ -140,7 +139,7 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
 
     private List<ConversionUnit> findUnits(String sql, Long chatId) {
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 if (chatId != null) {
                     statement.setLong(1, chatId);
                 }
@@ -169,7 +168,7 @@ public class ConversionUnitRepositoryImpl implements ConversionUnitRepository {
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 if (unit.chatId() == null) {
                     statement.setNull(1, java.sql.Types.BIGINT);
                 } else {

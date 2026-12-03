@@ -2,7 +2,6 @@ package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConnection;
 import ru.urfu.converterbot.db.SqlExecutor;
 import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
@@ -19,10 +18,10 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
     private static final Logger logger =
             LoggerFactory.getLogger(CustomConversionRepositoryImpl.class);
 
-    private final DatabaseConnection dbConnection;
+    private final SqlExecutor sqlExecutor;
 
-    public CustomConversionRepositoryImpl(DatabaseConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    public CustomConversionRepositoryImpl(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     @Override
@@ -34,7 +33,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setLong(1, conversion.chatId());
                 statement.setLong(2, conversion.fromUnitId());
                 statement.setLong(3, conversion.toUnitId());
@@ -61,7 +60,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 bindIds(statement, chatId, from, to);
 
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -89,7 +88,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setLong(1, chatId);
 
                 List<CustomConversion> conversions = new ArrayList<>();
@@ -117,7 +116,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 bindIds(statement, chatId, from, to);
                 return statement.executeUpdate() > 0;
             });
@@ -144,7 +143,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setBigDecimal(1, rate);
                 statement.setLong(2, chatId);
                 statement.setLong(3, from);
@@ -174,7 +173,7 @@ public class CustomConversionRepositoryImpl implements CustomConversionRepositor
                 """;
 
         try {
-            return SqlExecutor.execute(dbConnection, sql, (connection, statement) -> {
+            return sqlExecutor.execute(sql, (connection, statement) -> {
                 statement.setLong(1, chatId);
 
                 List<String> names = new ArrayList<>();
