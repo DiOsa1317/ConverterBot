@@ -45,4 +45,6 @@ public interface ConversionUnitRepository {
     List<ConversionUnit> findAllByChatId(long chatId);
 
     List<ConversionUnit> findAllAvailableToChat(long chatId);
+
+    boolean isEmpty();
 }

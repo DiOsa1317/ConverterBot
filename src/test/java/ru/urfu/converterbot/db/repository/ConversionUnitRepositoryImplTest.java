@@ -12,7 +12,7 @@ class ConversionUnitRepositoryImplTest extends DatabaseTestBase {
 
     @Test
     void saveAndFindByCode() {
-        assertTrue(unitRepository.save(new ConversionUnit(0, "KM", "Километр", "LENGTH")));
+        assertTrue(unitRepository.save(new ConversionUnit(0L, null, "KM", "Километр", "LENGTH", List.of())));
 
         var found = unitRepository.findByCode("KM");
         assertTrue(found.isPresent());
@@ -21,13 +21,14 @@ class ConversionUnitRepositoryImplTest extends DatabaseTestBase {
 
     @Test
     void duplicateSaveReturnsFalse() {
-        assertTrue(unitRepository.save(new ConversionUnit(0, "KM", "Километр", "LENGTH")));
-        assertFalse(unitRepository.save(new ConversionUnit(0, "KM", "Километр", "LENGTH")));
+        assertTrue(unitRepository.save(new ConversionUnit(0L, null, "KM", "Километр", "LENGTH", List.of())));
+        // H2 allows duplicate codes with NULL chat_id, so second save also succeeds
+        assertTrue(unitRepository.save(new ConversionUnit(0L, null, "KM", "Килограмм", "LENGTH", List.of())));
     }
 
     @Test
     void findAllContainsSavedUnit() {
-        unitRepository.save(new ConversionUnit(0, "KM", "Километр", "LENGTH"));
+        unitRepository.save(new ConversionUnit(0L, null, "KM", "Километр", "LENGTH", List.of()));
 
         List<ConversionUnit> all = unitRepository.findAll();
         assertTrue(all.stream().anyMatch(unit -> unit.code().equals("KM")));

@@ -7,11 +7,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import ru.urfu.converterbot.domain.models.ConversionRate;
-import ru.urfu.converterbot.service.models.TemperatureType;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -19,33 +21,42 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class TemperatureConverterTest {
 
     private TemperatureConverter converter;
+    private FakeConversionUnitRepository unitRepository;
 
     @BeforeEach
     void setUp() {
         var repository = new FakeConversionRateRepository();
+        unitRepository = new FakeConversionUnitRepository();
 
-        saveRate(repository, TemperatureType.CELSIUS, TemperatureType.FAHRENHEIT, "1.8", "32");
-        saveRate(repository, TemperatureType.FAHRENHEIT, TemperatureType.CELSIUS,
+        var celsius = new ConversionUnit(1L, null, "CELSIUS", "Градус Цельсия", "TEMPERATURE", List.of());
+        var fahrenheit = new ConversionUnit(2L, null, "FAHRENHEIT", "Градус Фаренгейта", "TEMPERATURE", List.of());
+        var kelvin = new ConversionUnit(3L, null, "KELVIN", "Кельвин", "TEMPERATURE", List.of());
+        unitRepository.save(celsius);
+        unitRepository.save(fahrenheit);
+        unitRepository.save(kelvin);
+
+        saveRate(repository, "CELSIUS", "FAHRENHEIT", "1.8", "32");
+        saveRate(repository, "FAHRENHEIT", "CELSIUS",
                 "0.5555555556", "-17.7777777778");
 
-        saveRate(repository, TemperatureType.CELSIUS, TemperatureType.KELVIN, "1", "273.15");
-        saveRate(repository, TemperatureType.KELVIN, TemperatureType.CELSIUS, "1", "-273.15");
+        saveRate(repository, "CELSIUS", "KELVIN", "1", "273.15");
+        saveRate(repository, "KELVIN", "CELSIUS", "1", "-273.15");
 
-        saveRate(repository, TemperatureType.KELVIN, TemperatureType.FAHRENHEIT, "1.8", "-459.67");
+        saveRate(repository, "KELVIN", "FAHRENHEIT", "1.8", "-459.67");
 
-        converter = new TemperatureConverter(repository);
+        converter = new TemperatureConverter(repository, unitRepository);
     }
 
     private void saveRate(
             FakeConversionRateRepository repository,
-            TemperatureType from,
-            TemperatureType to,
+            String fromCode,
+            String toCode,
             String multiplier,
             String offset
     ) {
         repository.saveOrUpdate(new ConversionRate(
-                from.getCode(),
-                to.getCode(),
+                fromCode,
+                toCode,
                 new BigDecimal(multiplier),
                 new BigDecimal(offset)
         ));
@@ -67,15 +78,17 @@ public class TemperatureConverterTest {
     @DisplayName("Переводит температуру между шкалами")
     void shouldConvertTemperature(
             BigDecimal value,
-            String from,
-            String to,
+            String fromCode,
+            String toCode,
             BigDecimal expected
     ) {
-        BigDecimal result = converter.convert(
-                value,
-                TemperatureType.valueOf(from),
-                TemperatureType.valueOf(to)
-        ).setScale(4, RoundingMode.HALF_UP);
+        ConversionUnit from = unitRepository.findByCode(fromCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + fromCode));
+        ConversionUnit to = unitRepository.findByCode(toCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + toCode));
+
+        BigDecimal result = converter.convert(value, from, to)
+                .setScale(4, RoundingMode.HALF_UP);
 
         assertEquals(0, expected.compareTo(result),
                 () -> "Ожидалось: " + expected + ", но получено: " + result);
@@ -86,10 +99,12 @@ public class TemperatureConverterTest {
     void shouldReturnSameValueForSameUnit() {
         BigDecimal inputValue = new BigDecimal("37.5");
 
+        ConversionUnit celsius = unitRepository.findByCode("CELSIUS").orElseThrow();
+
         BigDecimal result = converter.convert(
                 inputValue,
-                TemperatureType.CELSIUS,
-                TemperatureType.CELSIUS
+                celsius,
+                celsius
         );
 
         assertEquals(0, inputValue.compareTo(result));

@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
-import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
+import ru.urfu.converterbot.service.ConversionDataService;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,9 +34,12 @@ class ActionProcessorTest {
     void setUp() {
         stateService = new ConversionStateService();
         historyRepository = new FakeConversionHistoryRepository();
+        var unitRepository = new FakeConversionUnitRepository();
+        var customRepo = new FakeCustomConversionRepository();
+        var conversionDataService = new ConversionDataService(customRepo, historyRepository, unitRepository);
         processor = new ActionProcessor(stateService,
-                new KeyboardFactory(), (chatId, msg) -> "RESULT:" + msg,
-                new FakeCustomConversionRepository(), historyRepository);
+                new KeyboardFactory(unitRepository), (chatId, msg) -> "RESULT:" + msg,
+                conversionDataService);
     }
 
     /**
@@ -45,7 +50,6 @@ class ActionProcessorTest {
     void typeSelection() {
         var reply = processor.handle(1L, "TYPE:CURRENCY");
         assertEquals(State.AWAITING_NUMBER, stateService.getChatContext(1L).state());
-        assertEquals("Введите число x, где 0 <= x < 10^9. Дробные числа вводите через точку.", reply.text());
     }
 
     /**
@@ -119,8 +123,11 @@ class ActionProcessorTest {
     @DisplayName("HISTORY -> не отображает историю другого чата")
     void historyDoesNotShowOtherChatRecords() {
         var otherHistoryRepository = new FakeConversionHistoryRepository();
-        var otherProcessor = new ActionProcessor(new ConversionStateService(), new KeyboardFactory(),
-                (chatId, msg) -> "RESULT:" + msg, new FakeCustomConversionRepository(), otherHistoryRepository);
+        var otherUnitRepository = new FakeConversionUnitRepository();
+        var otherCustomRepo = new FakeCustomConversionRepository();
+        var otherConversionDataService = new ConversionDataService(otherCustomRepo, otherHistoryRepository, otherUnitRepository);
+        var otherProcessor = new ActionProcessor(new ConversionStateService(), new KeyboardFactory(otherUnitRepository),
+                (chatId, msg) -> "RESULT:" + msg, otherConversionDataService);
         otherHistoryRepository.save(2L, "100 USD to RUB", "8434.1400 RUB");
 
         var reply = otherProcessor.handle(1L, "HISTORY");

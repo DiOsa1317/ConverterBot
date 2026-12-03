@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.KeyboardView;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import java.util.List;
 
@@ -16,7 +17,7 @@ class TelegramKeyboardRendererTest {
     /** Рендерер, используемый во всех тестах. */
     private final TelegramKeyboardRenderer renderer = new TelegramKeyboardRenderer();
     /** Фабрика клавиатур для подготовки данных. */
-    private final KeyboardFactory factory = new KeyboardFactory();
+    private final KeyboardFactory factory = new KeyboardFactory(new FakeConversionUnitRepository());
 
     /**
      * Проверяет возврат null для null и пустой клавиатуры.

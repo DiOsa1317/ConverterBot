@@ -1,0 +1,101 @@
+package ru.urfu.converterbot;
+
+import ru.urfu.converterbot.db.DatabaseConnection;
+import ru.urfu.converterbot.db.DatabaseInitializer;
+import ru.urfu.converterbot.db.StandardConversionDataInitializer;
+import ru.urfu.converterbot.db.repository.*;
+import ru.urfu.converterbot.domain.repository.*;
+import ru.urfu.converterbot.keyboard.KeyboardFactory;
+import ru.urfu.converterbot.keyboard.service.*;
+import ru.urfu.converterbot.service.*;
+import ru.urfu.converterbot.service.converters.*;
+
+import java.sql.SQLException;
+
+public class BotApplicationContext {
+
+    public final DatabaseConnection dbConnection;
+    public final ConversionUnitRepository unitRepository;
+    public final ConversionRateRepository rateRepository;
+    public final CustomConversionRepository customConversionRepository;
+    public final ConversionHistoryRepository historyRepository;
+
+    public final CurrencyRateService currencyRateService;
+    public final CurrencyConverter currencyConverter;
+    public final LengthConverter lengthConverter;
+    public final WeightConverter weightConverter;
+    public final TemperatureConverter temperatureConverter;
+    public final CustomConverter customConverter;
+
+    public final BotService botService;
+    public final ConversionDataService conversionDataService;
+    public final BotMessageFormatter botMessageFormatter;
+    public final ClientInputParser clientInputParser;
+    public final ConversionStateService stateService;
+    public final KeyboardFactory keyboardFactory;
+    public final TextProcessor textProcessor;
+    public final ActionProcessor actionProcessor;
+
+    public BotApplicationContext(DatabaseConnection dbConnection) throws SQLException {
+        this.dbConnection = dbConnection;
+
+        new DatabaseInitializer(dbConnection).initSchema();
+
+        this.unitRepository = new ConversionUnitRepositoryImpl(dbConnection);
+        this.rateRepository = new ConversionRateRepositoryImpl(dbConnection);
+        this.customConversionRepository = new CustomConversionRepositoryImpl(dbConnection);
+        this.historyRepository = new ConversionHistoryRepositoryImpl(dbConnection);
+
+        new StandardConversionDataInitializer(dbConnection).initialize();
+
+        this.botMessageFormatter = new BotMessageFormatter();
+        this.stateService = new ConversionStateService();
+        this.keyboardFactory = new KeyboardFactory(unitRepository);
+
+        this.currencyRateService = new CurrencyRateService(unitRepository, rateRepository);
+        this.currencyConverter = new CurrencyConverter(
+                rateRepository,
+                currencyRateService::lastUpdated,
+                unitRepository
+        );
+        this.lengthConverter = new LengthConverter(rateRepository, unitRepository);
+        this.weightConverter = new WeightConverter(rateRepository, unitRepository);
+        this.temperatureConverter = new TemperatureConverter(rateRepository, unitRepository);
+        this.customConverter = new CustomConverter(customConversionRepository);
+        this.currencyRateService.start();
+
+        this.clientInputParser = new ClientInputParser(unitRepository);
+        this.botService = new BotService(
+                currencyConverter,
+                lengthConverter,
+                weightConverter,
+                temperatureConverter,
+                customConverter,
+                clientInputParser,
+                botMessageFormatter,
+                historyRepository
+        );
+
+        this.conversionDataService = new ConversionDataService(
+                customConversionRepository,
+                historyRepository,
+                unitRepository
+        );
+
+        this.textProcessor = new TextProcessor(
+                stateService,
+                keyboardFactory,
+                botService,
+                botMessageFormatter,
+                conversionDataService,
+                customConverter
+        );
+
+        this.actionProcessor = new ActionProcessor(
+                stateService,
+                keyboardFactory,
+                botService,
+                conversionDataService
+        );
+    }
+}

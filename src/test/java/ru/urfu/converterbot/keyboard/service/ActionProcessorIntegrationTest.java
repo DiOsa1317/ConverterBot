@@ -2,11 +2,12 @@ package ru.urfu.converterbot.keyboard.service;
 
 import org.junit.jupiter.api.Test;
 import ru.urfu.converterbot.db.IntegrationTestBase;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.models.CustomConversion;
-import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,7 +52,17 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
      */
     @Test
     void showsCustomConversionList() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
 
         var reply = actionProcessor.handle(1L, "LIST_CUSTOM_CONV");
 
@@ -64,9 +75,19 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
      */
     @Test
     void startsCustomConversion() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
 
-        var reply = actionProcessor.handle(1L, "CONVERT_CUSTOM:cookie:calorie");
+        var reply = actionProcessor.handle(1L, "CONVERT_CUSTOM:" + fromId + ":" + toId);
 
         assertEquals("Введите число для конвертации cookie в calorie:", reply.text());
         assertEquals(State.AWAITING_CUSTOM_CONVERT_NUMBER, stateService.getChatContext(1L).state());
@@ -77,12 +98,22 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
      */
     @Test
     void deletesCustomConversion() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
 
-        var reply = actionProcessor.handle(1L, "DELETE_CUSTOM_CONV:cookie:calorie");
+        var reply = actionProcessor.handle(1L, "DELETE_CUSTOM_CONV:" + fromId + ":" + toId);
 
-        assertEquals("Удалено: cookie -> calorie", reply.text());
-        assertTrue(customRepository.findByChatIdFromAndAndTo(1L, "cookie", "calorie").isEmpty());
+        assertEquals("Кастомная конверсия удалена.", reply.text());
+        assertTrue(customRepository.findByChatIdFromAndAndTo(1L, fromId, toId).isEmpty());
     }
 
     /**
@@ -90,9 +121,19 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
      */
     @Test
     void startsUpdatingCustomConversion() {
-        customRepository.save(new CustomConversion("cookie", "calorie", new BigDecimal("300"), 1L));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of()));
+        var fromId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_cookie"))
+                .findFirst()
+                .orElseThrow().id();
+        var toId = unitRepository.findAll().stream()
+                .filter(u -> u.code().equals("c1_calorie"))
+                .findFirst()
+                .orElseThrow().id();
+        customRepository.save(new CustomConversion(fromId, toId, new BigDecimal("300"), 1L));
 
-        var reply = actionProcessor.handle(1L, "UPDATE_CUSTOM_CONV:cookie:calorie");
+        var reply = actionProcessor.handle(1L, "UPDATE_CUSTOM_CONV:" + fromId + ":" + toId);
 
         assertEquals("Введите число для обновления курса cookie в calorie:", reply.text());
         assertEquals(State.AWAITING_UPDATE_CUSTOM_RATE, stateService.getChatContext(1L).state());
@@ -117,7 +158,7 @@ class ActionProcessorIntegrationTest extends IntegrationTestBase {
 
         var reply = actionProcessor.handle(1L, "HISTORY");
 
-        var historyEntry = historyRepository.findPage(1L, 5, 0).get(0);
+        var historyEntry = historyRepository.findPage(1L, 5, 0).iterator().next();
         var formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
         var expectedHistory = "Ваша история переводов (страница 1 из 1):\n\n" +
                 "1. 10 USD to RUB → 10.0000 USD = 843.4140 RUB   (" +

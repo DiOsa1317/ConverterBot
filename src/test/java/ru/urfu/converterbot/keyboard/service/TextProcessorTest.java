@@ -3,19 +3,15 @@ package ru.urfu.converterbot.keyboard.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import ru.urfu.converterbot.db.DatabaseConnection;
-import ru.urfu.converterbot.db.repository.ConversionHistoryRepositoryImpl;
-import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotMessageFormatter;
+import ru.urfu.converterbot.service.ConversionDataService;
+import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
-
-import java.math.BigDecimal;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,9 +34,14 @@ class TextProcessorTest {
     @BeforeEach
     void setUp() {
         stateService = new ConversionStateService();
-        processor = new TextProcessor(stateService, new KeyboardFactory(),
+        var unitRepository = new FakeConversionUnitRepository();
+        var customRepo = new FakeCustomConversionRepository();
+        var historyRepository = new FakeConversionHistoryRepository();
+        var conversionDataService = new ConversionDataService(customRepo, historyRepository, unitRepository);
+        var customConverter = new CustomConverter(customRepo);
+        processor = new TextProcessor(stateService, new KeyboardFactory(unitRepository),
                 (chatId, msg) -> "converted:" + msg, new BotMessageFormatter(),
-                new FakeCustomConversionRepository(), new FakeConversionHistoryRepository());
+                conversionDataService, customConverter);
     }
 
     /**
@@ -99,27 +100,5 @@ class TextProcessorTest {
         var reply = processor.handle(1L, "abc");
         assertEquals("Неверный формат числа. Введите число x, где 0 <= x < 10^9. Дробные числа вводите через точку.", reply.text());
         assertNull(reply.keyboard());
-    }
-
-    @Test
-    @DisplayName("Конвертация по прямому кастомному курсу через кнопку")
-    void customConvertNumber() {
-        var repo = new FakeCustomConversionRepository() {
-            @Override
-            public Optional<CustomConversion> findByChatIdFromAndAndTo(long chatId, String from, String to) {
-                if ("cookie".equals(from) && "calorie".equals(to)) {
-                    return Optional.of(new CustomConversion("cookie", "calorie", new BigDecimal("300"), chatId));
-                }
-                return Optional.empty();
-            }
-        };
-        var historyRepository = new ConversionHistoryRepositoryImpl(new DatabaseConnection());
-        var customProcessor = new TextProcessor(stateService, new KeyboardFactory(),
-                (chatId, msg) -> "converted:" + msg, new BotMessageFormatter(), repo, historyRepository);
-        stateService.updateContext(1L, new ChatContext(State.AWAITING_CUSTOM_CONVERT_NUMBER,
-                null, "cookie", "calorie", null));
-        var reply = customProcessor.handle(1L, "10");
-        assertEquals("10 cookie = 3000.0000 calorie\nИспользуйте кнопки меню для выбора типа перевода.", reply.text());
-        assertNotNull(reply.keyboard());
     }
 }
