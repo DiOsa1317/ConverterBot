@@ -139,8 +139,11 @@ public class BotService implements BotResponseProcessor {
      */
     private String convert(long chatId, String messageText) throws InvalidUserInputException {
         var request = clientInputParser.parse(messageText, chatId);
-        var result = converterFor(request.from().category())
-                .convert(request.value(), request.from(), request.to());
+        var converter = request.from().isCustom() || request.to().isCustom()
+                ? customConverter
+                : converterFor(request.from().category());
+
+        var result = converter.convert(request.value(), request.from(), request.to());
 
         var formattedResult = messageFormatter.getResult(request, result);
 

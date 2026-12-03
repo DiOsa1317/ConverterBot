@@ -66,7 +66,7 @@ public class BotApplicationContext {
         this.lengthConverter = new LengthConverter(rateRepository, unitRepository);
         this.weightConverter = new WeightConverter(rateRepository, unitRepository);
         this.temperatureConverter = new TemperatureConverter(rateRepository, unitRepository);
-        this.customConverter = new CustomConverter(customConversionRepository);
+        this.customConverter = new CustomConverter(customConversionRepository, currencyConverter);
 
         this.clientInputParser = new ClientInputParser(unitRepository);
         this.botService = new BotService(

@@ -9,8 +9,10 @@ import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotMessageFormatter;
 import ru.urfu.converterbot.service.ConversionDataService;
 import ru.urfu.converterbot.service.HistoryDataService;
+import ru.urfu.converterbot.service.converters.CurrencyConverter;
 import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionHistoryRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 
@@ -36,11 +38,13 @@ class TextProcessorTest {
     void setUp() {
         stateService = new ConversionStateService();
         var unitRepository = new FakeConversionUnitRepository();
+        var rateRepository = new FakeConversionRateRepository();
         var customRepo = new FakeCustomConversionRepository();
         var historyRepository = new FakeConversionHistoryRepository();
         var conversionDataService = new ConversionDataService(customRepo, unitRepository);
         var historyDataService = new HistoryDataService(historyRepository);
-        var customConverter = new CustomConverter(customRepo);
+        var currencyConverter = new CurrencyConverter(rateRepository, () -> null, unitRepository);
+        var customConverter = new CustomConverter(customRepo, currencyConverter);
         processor = new TextProcessor(stateService, new KeyboardFactory(unitRepository),
                 (chatId, msg) -> "converted:" + msg, new BotMessageFormatter(),
                 conversionDataService, historyDataService, customConverter);

@@ -181,7 +181,11 @@ public class TextProcessor implements MessageProcessor {
         if (!to.matches("^[a-zA-Z_]+$")) {
             return new BotReply(WRONG_CUSTOM_CONV_NAME);
         }
-        if (conversionDataService.unitExists(chatId, to)) {
+
+        var existingUnit = conversionDataService.findAvailableUnit(chatId, to);
+
+        if (existingUnit.isPresent() && (existingUnit.get().isCustom()
+                || !"CURRENCY".equalsIgnoreCase(existingUnit.get().category()))) {
             return new BotReply("Такая единица уже существует. Введите другое название.");
         }
         var from = context.number();
@@ -304,12 +308,13 @@ public class TextProcessor implements MessageProcessor {
                     + to.get().name() + ".", keyboardFactory.createMainMenu());
         }
 
-        var formatted = value + " " + from.get().name() + " = " + result + " " + to.get().name();
+        var formattedResult = result.setScale(4, java.math.RoundingMode.HALF_UP);
+        var formatted = value + " " + from.get().name() + " = " + formattedResult + " " + to.get().name();
         historyDataService.saveHistory(chatId,
                 value + " " + from.get().name() + " to " + to.get().name(),
                 formatted);
         stateService.reset(chatId);
-        return new BotReply(value + " " + from.get().name() + " = " + result + " "
+        return new BotReply(value + " " + from.get().name() + " = " + formattedResult + " "
                 + to.get().name() + System.lineSeparator()
                 + MENU_HINT_TEXT, keyboardFactory.createMainMenu());
     }

@@ -81,7 +81,7 @@ public class BotServiceTest {
         var lengthConverter = new LengthConverter(rateRepo, unitRepo);
         var weightConverter = new WeightConverter(rateRepo, unitRepo);
         var currencyConverter = new CurrencyConverter(rateRepo, () -> null, unitRepo);
-        var customConverter = new CustomConverter(customRepo);
+        var customConverter = new CustomConverter(customRepo, currencyConverter);
         var temperatureConverter = new TemperatureConverter(rateRepo, unitRepo);
 
         botService = new BotService(

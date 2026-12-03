@@ -77,15 +77,15 @@ public class BotMessageFormatter implements MessageFormatter {
     public String rates(String title, ConversionUnit baseUnit, Map<ConversionUnit, BigDecimal> rates) {
         var builder = new StringBuilder(title).append(":").append(System.lineSeparator());
         rates.forEach((unit, rate) -> builder.append(String.format(Locale.US, RATE_LINE_TEMPLATE,
-                baseUnit.code(), rate, unit.code())));
+                baseUnit.name(), rate, unit.name())));
         return builder.toString();
     }
 
     @Override
     public String getResult(ConversionRequest request, BigDecimal result) {
         return String.format(Locale.US, RESULT_TEMPLATE,
-                request.value(), request.from().code(),
-                result, request.to().code());
+                request.value(), request.from().name(),
+                result, request.to().name());
     }
 
     @Override

@@ -173,4 +173,19 @@ public class ConversionDataService {
                         || unit.name().equalsIgnoreCase(name)
                         || unit.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(name)));
     }
+
+    /**
+     * Находит доступную чату единицу измерения по названию, коду или алиасу.
+     *
+     * @param chatId идентификатор чата
+     * @param name название или код единицы измерения
+     * @return найденная единица или Optional.empty(), если она отсутствует
+     */
+    public Optional<ConversionUnit> findAvailableUnit(long chatId, String name) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .filter(unit -> unit.code().equalsIgnoreCase(name)
+                        || unit.name().equalsIgnoreCase(name)
+                        || unit.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(name)))
+                .findFirst();
+    }
 }
