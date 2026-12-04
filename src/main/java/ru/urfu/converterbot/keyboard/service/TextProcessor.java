@@ -15,6 +15,7 @@ import ru.urfu.converterbot.keyboard.models.ChatContextBuilder;
 import ru.urfu.converterbot.keyboard.models.State;
 import ru.urfu.converterbot.service.BotResponseProcessor;
 import ru.urfu.converterbot.service.ConversionDataService;
+import ru.urfu.converterbot.service.HistoryDataService;
 import ru.urfu.converterbot.service.MessageFormatter;
 import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
@@ -54,6 +55,7 @@ public class TextProcessor implements MessageProcessor {
     private final MessageFormatter formatter;
 
     private final ConversionDataService conversionDataService;
+    public final HistoryDataService historyDataService;
 
     private final CustomConverter customConverter;
 
@@ -71,6 +73,7 @@ public class TextProcessor implements MessageProcessor {
                          @NotNull BotResponseProcessor processor,
                          @NotNull MessageFormatter messageFormatter,
                          @NotNull ConversionDataService conversionDataService,
+                         @NotNull HistoryDataService historyDataService,
                          @NotNull CustomConverter customConverter) {
         this.stateService = stateService;
         this.keyboardFactory = keyboardFactory;
@@ -78,6 +81,7 @@ public class TextProcessor implements MessageProcessor {
         this.formatter = messageFormatter;
         this.conversionDataService = conversionDataService;
         this.customConverter = customConverter;
+        this.historyDataService = historyDataService;
     }
 
     @Override
@@ -177,7 +181,11 @@ public class TextProcessor implements MessageProcessor {
         if (!to.matches("^[a-zA-Z_]+$")) {
             return new BotReply(WRONG_CUSTOM_CONV_NAME);
         }
-        if (conversionDataService.unitExists(chatId, to)) {
+
+        var existingUnit = conversionDataService.findAvailableUnit(chatId, to);
+
+        if (existingUnit.isPresent() && (existingUnit.get().isCustom()
+                || !"CURRENCY".equalsIgnoreCase(existingUnit.get().category()))) {
             return new BotReply("Такая единица уже существует. Введите другое название.");
         }
         var from = context.number();
@@ -300,12 +308,13 @@ public class TextProcessor implements MessageProcessor {
                     + to.get().name() + ".", keyboardFactory.createMainMenu());
         }
 
-        var formatted = value + " " + from.get().name() + " = " + result + " " + to.get().name();
-        conversionDataService.saveHistory(chatId,
+        var formattedResult = result.setScale(4, java.math.RoundingMode.HALF_UP);
+        var formatted = value + " " + from.get().name() + " = " + formattedResult + " " + to.get().name();
+        historyDataService.saveHistory(chatId,
                 value + " " + from.get().name() + " to " + to.get().name(),
                 formatted);
         stateService.reset(chatId);
-        return new BotReply(value + " " + from.get().name() + " = " + result + " "
+        return new BotReply(value + " " + from.get().name() + " = " + formattedResult + " "
                 + to.get().name() + System.lineSeparator()
                 + MENU_HINT_TEXT, keyboardFactory.createMainMenu());
     }
@@ -357,7 +366,7 @@ public class TextProcessor implements MessageProcessor {
 
     @Override
     public BotReply showHistoryPage(long chatId, int page) {
-        int total = conversionDataService.countHistory(chatId);
+        int total = historyDataService.countHistory(chatId);
         if (total == 0) {
             return new BotReply("История конвертаций пока пуста.",
                     keyboardFactory.createMainMenu());
@@ -368,7 +377,7 @@ public class TextProcessor implements MessageProcessor {
             return new BotReply("Такой страницы истории нет.", keyboardFactory.createMainMenu());
         }
 
-        var history = conversionDataService.findHistoryPage(
+        var history = historyDataService.findHistoryPage(
                 chatId,
                 PAGE_SIZE,
                 page * PAGE_SIZE

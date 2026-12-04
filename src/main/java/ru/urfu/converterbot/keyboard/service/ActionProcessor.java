@@ -8,6 +8,7 @@ import ru.urfu.converterbot.keyboard.models.*;
 
 import ru.urfu.converterbot.service.BotResponseProcessor;
 import ru.urfu.converterbot.service.ConversionDataService;
+import ru.urfu.converterbot.service.HistoryDataService;
 
 import java.time.format.DateTimeFormatter;
 
@@ -30,6 +31,7 @@ public class ActionProcessor implements MessageProcessor {
     private final ConversionStateService stateService;
     private final BotResponseProcessor processor;
     private final ConversionDataService conversionDataService;
+    public final HistoryDataService historyDataService;
 
     /**
      * Создаёт сервис диалога.
@@ -42,11 +44,13 @@ public class ActionProcessor implements MessageProcessor {
     public ActionProcessor(@NotNull ConversionStateService stateService,
                            @NotNull KeyboardFactory keyboardFactory,
                            @NotNull BotResponseProcessor processor,
-                           @NotNull ConversionDataService conversionDataService) {
+                           @NotNull ConversionDataService conversionDataService,
+                           @NotNull HistoryDataService historyDataService) {
         this.stateService = stateService;
         this.processor = processor;
         this.keyboardFactory = keyboardFactory;
         this.conversionDataService = conversionDataService;
+        this.historyDataService = historyDataService;
     }
 
     @Override
@@ -192,7 +196,7 @@ public class ActionProcessor implements MessageProcessor {
             }
         }
         if (data.equals("HISTORY_CLEAR")) {
-            conversionDataService.deleteHistory(chatId);
+            historyDataService.deleteHistory(chatId);
             return new BotReply("История конвертаций очищена.",
                     keyboardFactory.createMainMenu());
         }
@@ -229,7 +233,7 @@ public class ActionProcessor implements MessageProcessor {
 
     @Override
     public BotReply showHistoryPage(long chatId, int page) {
-        int total = conversionDataService.countHistory(chatId);
+        int total = historyDataService.countHistory(chatId);
         if (total == 0) {
             return new BotReply("История конвертаций пока пуста.",
                     keyboardFactory.createMainMenu());
@@ -240,7 +244,7 @@ public class ActionProcessor implements MessageProcessor {
             return new BotReply("Такой страницы истории нет.", keyboardFactory.createMainMenu());
         }
 
-        var history = conversionDataService.findHistoryPage(
+        var history = historyDataService.findHistoryPage(
                 chatId,
                 PAGE_SIZE,
                 page * PAGE_SIZE

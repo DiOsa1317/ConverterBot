@@ -9,6 +9,7 @@ import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,6 +30,7 @@ public class CustomConverterTest {
     void shouldConvertCustomUnitsDirectly() {
         var conversionRepo = new FakeCustomConversionRepository();
         var unitRepository = new FakeConversionUnitRepository();
+        var rateRepository = new FakeConversionRateRepository();
 
         var cookieUnit = new ConversionUnit(1L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of());
         var calorieUnit = new ConversionUnit(2L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of());
@@ -39,7 +41,9 @@ public class CustomConverterTest {
                 cookieUnit.id(), calorieUnit.id(), new BigDecimal("2"), 1L
         ));
 
-        var converter = new CustomConverter(conversionRepo);
+        var currencyConverter = new CurrencyConverter(rateRepository, () -> null, unitRepository);
+
+        var converter = new CustomConverter(conversionRepo, currencyConverter);
 
         var result = converter.convert(
                 new BigDecimal("5"),
@@ -58,6 +62,7 @@ public class CustomConverterTest {
     void shouldConvertCustomUnitsInReverse() {
         var conversionRepo = new FakeCustomConversionRepository();
         var unitRepository = new FakeConversionUnitRepository();
+        var rateRepository = new FakeConversionRateRepository();
 
         var cookieUnit = new ConversionUnit(1L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of());
         var calorieUnit = new ConversionUnit(2L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of());
@@ -67,9 +72,10 @@ public class CustomConverterTest {
         conversionRepo.save(new CustomConversion(
                 cookieUnit.id(), calorieUnit.id(), new BigDecimal("2"), 1L
         ));
+        
+        var currencyConverter = new CurrencyConverter(rateRepository, () -> null, unitRepository);
 
-        var converter = new CustomConverter(conversionRepo);
-
+        var converter = new CustomConverter(conversionRepo, currencyConverter);
         var result = converter.convert(
                 new BigDecimal("10"),
                 calorieUnit,
@@ -104,17 +110,19 @@ public class CustomConverterTest {
     private static @NotNull CustomConverter getCustomConverter() {
         var conversionRepo = new FakeCustomConversionRepository();
         var unitRepository = new FakeConversionUnitRepository();
+        var rateRepository = new FakeConversionRateRepository();
 
         var cookieUnit = new ConversionUnit(1L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of());
         var calorieUnit = new ConversionUnit(2L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of());
         unitRepository.save(cookieUnit);
         unitRepository.save(calorieUnit);
 
+        var currencyConverter = new CurrencyConverter(rateRepository, () -> null, unitRepository);
         conversionRepo.save(new CustomConversion(
                 cookieUnit.id(), calorieUnit.id(), new BigDecimal("2"), 1L
         ));
 
-        return new CustomConverter(conversionRepo);
+        return new CustomConverter(conversionRepo, currencyConverter);
     }
 
     /*
@@ -125,13 +133,15 @@ public class CustomConverterTest {
     void shouldThrowExceptionWhenCustomRateNotFound() {
         var conversionRepo = new FakeCustomConversionRepository();
         var unitRepository = new FakeConversionUnitRepository();
+        var rateRepository = new FakeConversionRateRepository();
 
         var cookieUnit = new ConversionUnit(1L, 1L, "c1_cookie", "cookie", "CUSTOM", List.of());
         var calorieUnit = new ConversionUnit(2L, 1L, "c1_calorie", "calorie", "CUSTOM", List.of());
         unitRepository.save(cookieUnit);
         unitRepository.save(calorieUnit);
 
-        var converter = new CustomConverter(conversionRepo);
+        var currencyConverter = new CurrencyConverter(rateRepository, () -> null, unitRepository);
+        var converter = new CustomConverter(conversionRepo, currencyConverter);
 
         assertThrows(
                 InvalidUserInputException.class,

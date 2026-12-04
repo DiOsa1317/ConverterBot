@@ -50,7 +50,7 @@ public class KeyboardFactory {
     public KeyboardView createSourceUnitKeyboard(@NotNull String conversionType, long chatId) {
         var buttons = new ArrayList<KeyboardButton>();
         for (ConversionUnit unit : unitsOf(conversionType, chatId)) {
-            buttons.add(new KeyboardButton(unit.code(), ButtonAction.FROM, unit.code()));
+            buttons.add(new KeyboardButton(getUnitDisplayName(unit), ButtonAction.FROM, unit.code()));
         }
         return toView(buttons, false);
     }
@@ -73,7 +73,7 @@ public class KeyboardFactory {
         for (ConversionUnit unit : unitsOf(conversionType, chatId)) {
             if (!unit.code().equalsIgnoreCase(fromUnit)) {
                 buttons.add(new KeyboardButton(
-                        unit.code(),
+                        getUnitDisplayName(unit),
                         ButtonAction.TO,
                         unit.code()
                 ));
@@ -177,7 +177,7 @@ public class KeyboardFactory {
     private String findUnitName(long chatId, long unitId) {
         return unitRepository.findAllAvailableToChat(chatId).stream()
                 .filter(unit -> unit.id() == unitId)
-                .map(ConversionUnit::name)
+                .map(this::getUnitDisplayName)
                 .findFirst()
                 .orElse("Неизвестная единица");
     }
@@ -234,5 +234,9 @@ public class KeyboardFactory {
         }
 
         return new KeyboardView(rows);
+    }
+
+    private String getUnitDisplayName(ConversionUnit unit) {
+        return unit.isCustom() ? unit.name() : unit.code();
     }
 }

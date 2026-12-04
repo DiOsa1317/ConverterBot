@@ -229,7 +229,7 @@ public class CurrencyRateService {
 
             BigDecimal value = rateNode.get("rate")
                     .decimalValue()
-                    .setScale(10, RoundingMode.HALF_UP);
+                    .setScale(4, RoundingMode.HALF_UP);
 
             result.put(quote, value);
         }

@@ -1,9 +1,7 @@
 package ru.urfu.converterbot.service;
 
 import ru.urfu.converterbot.domain.models.ConversionUnit;
-import ru.urfu.converterbot.domain.models.CustomConversion;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
-import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
 import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import org.junit.jupiter.api.BeforeEach;

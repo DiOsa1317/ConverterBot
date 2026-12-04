@@ -2,7 +2,6 @@ package ru.urfu.converterbot.service;
 
 import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.domain.models.CustomConversion;
-import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 import ru.urfu.converterbot.domain.repository.CustomConversionRepository;
 import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 
@@ -13,12 +12,11 @@ import java.time.temporal.TemporalAccessor;
 
 /**
  * Сервис для работы с данными конвертации:
- * пользовательскими конверсиями, единицами измерения и историей.
+ * пользовательскими конверсиями, единицами измерения
  */
 public class ConversionDataService {
 
     private final CustomConversionRepository customConversionRepository;
-    private final ConversionHistoryRepository historyRepository;
     private final ConversionUnitRepository unitRepository;
 
     /**
@@ -39,10 +37,8 @@ public class ConversionDataService {
      * @param unitRepository репозиторий единиц измерения
      */
     public ConversionDataService(CustomConversionRepository customConversionRepository,
-                                 ConversionHistoryRepository historyRepository,
                                  ConversionUnitRepository unitRepository) {
         this.customConversionRepository = customConversionRepository;
-        this.historyRepository = historyRepository;
         this.unitRepository = unitRepository;
     }
 
@@ -179,46 +175,17 @@ public class ConversionDataService {
     }
 
     /**
-     * Сохраняет запись в истории конвертаций.
+     * Находит доступную чату единицу измерения по названию, коду или алиасу.
      *
      * @param chatId идентификатор чата
-     * @param input исходный запрос
-     * @param result результат конвертации
+     * @param name название или код единицы измерения
+     * @return найденная единица или Optional.empty(), если она отсутствует
      */
-    public void saveHistory(long chatId, String input, String result) {
-        historyRepository.save(chatId, input, result);
-    }
-
-    /**
-     * Возвращает количество записей в истории конвертаций чата.
-     *
-     * @param chatId идентификатор чата
-     * @return количество записей
-     */
-    public int countHistory(long chatId) {
-        return historyRepository.count(chatId);
-    }
-
-    /**
-     * Возвращает страницу истории конвертаций.
-     *
-     * @param chatId идентификатор чата
-     * @param limit максимальное количество записей на странице
-     * @param offset смещение от начала списка записей
-     * @return список записей истории
-     */
-    public List<HistoryItem> findHistoryPage(long chatId, int limit, int offset) {
-        return historyRepository.findPage(chatId, limit, offset).stream()
-                .map(entry -> new HistoryItem(entry.input(), entry.result(), entry.createdAt()))
-                .toList();
-    }
-
-    /**
-     * Удаляет всю историю конвертаций чата.
-     *
-     * @param chatId идентификатор чата
-     */
-    public void deleteHistory(long chatId) {
-        historyRepository.deleteAll(chatId);
+    public Optional<ConversionUnit> findAvailableUnit(long chatId, String name) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .filter(unit -> unit.code().equalsIgnoreCase(name)
+                        || unit.name().equalsIgnoreCase(name)
+                        || unit.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(name)))
+                .findFirst();
     }
 }
