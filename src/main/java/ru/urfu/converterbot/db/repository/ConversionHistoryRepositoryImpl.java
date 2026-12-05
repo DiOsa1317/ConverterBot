@@ -1,9 +1,10 @@
-package ru.urfu.converterbot.service.repository;
+package ru.urfu.converterbot.db.repository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.urfu.converterbot.db.DatabaseConfig;
-import ru.urfu.converterbot.service.models.ConversionHistory;
+import ru.urfu.converterbot.db.SqlExecutor;
+import ru.urfu.converterbot.domain.models.ConversionHistory;
+import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,15 +16,15 @@ import java.util.List;
 /**
  * Класс, отвечающий за доступ к истории конвертаций.
  */
-public class ConversionHistoryRepositoryImp implements ConversionHistoryRepository {
+public class ConversionHistoryRepositoryImpl implements ConversionHistoryRepository {
 
     private static final Logger logger =
-            LoggerFactory.getLogger(ConversionHistoryRepositoryImp.class);
+            LoggerFactory.getLogger(ConversionHistoryRepositoryImpl.class);
 
-    private final DatabaseConfig dbConfig;
+    private final SqlExecutor sqlExecutor;
 
-    public ConversionHistoryRepositoryImp(DatabaseConfig dbConfig) {
-        this.dbConfig = dbConfig;
+    public ConversionHistoryRepositoryImpl(SqlExecutor sqlExecutor) {
+        this.sqlExecutor = sqlExecutor;
     }
 
     @Override 
@@ -34,9 +35,9 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
-                bindSave(preparedStatement, chatId, input, result);
-                return preparedStatement.executeUpdate() > 0;
+            return sqlExecutor.execute(sql, (connection, statement) -> {
+                bindSave(statement, chatId, input, result);
+                return statement.executeUpdate() > 0;
             });
 
         } catch (Exception exception) {
@@ -57,10 +58,10 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
-                bindFindPage(preparedStatement, chatId, limit, offset);
+            return sqlExecutor.execute(sql, (connection, statement) -> {
+                bindFindPage(statement, chatId, limit, offset);
 
-                var resultSet = preparedStatement.executeQuery();
+                var resultSet = statement.executeQuery();
 
                 List<ConversionHistory> history = new ArrayList<>();
                 while (resultSet.next()) {
@@ -85,10 +86,10 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
-                preparedStatement.setLong(1, chatId);
+            return sqlExecutor.execute(sql, (connection, statement) -> {
+                statement.setLong(1, chatId);
 
-                var resultSet = preparedStatement.executeQuery();
+                var resultSet = statement.executeQuery();
                 if (resultSet.next()) {
                     return resultSet.getInt(1);
                 }
@@ -110,11 +111,10 @@ public class ConversionHistoryRepositoryImp implements ConversionHistoryReposito
                 """;
 
         try {
-            return SqlExecutor.execute(dbConfig, sql, preparedStatement -> {
-                preparedStatement.setLong(1, chatId);
-                return preparedStatement.executeUpdate() > 0;
-            });
-
+            return sqlExecutor.execute(sql, (connection, statement) -> {
+                statement.setLong(1, chatId);
+                return statement.executeUpdate() > 0;
+            });            
         } catch (Exception exception) {
             logger.error("Не удалось удалить историю конвертаций для chatId={}",
                     chatId, exception);

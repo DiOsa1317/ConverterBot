@@ -1,14 +1,16 @@
-package ru.urfu.converterbot.service.repository;
-
-import ru.urfu.converterbot.service.models.CustomConversion;
+package ru.urfu.converterbot.domain.repository;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import ru.urfu.converterbot.domain.models.CustomConversion;
+
 public interface CustomConversionRepository {
     /**
-     * Сохраняет новый кастомный перевод
+     * Сохраняет новый кастомный перевод.
+     * Возвращает false, если перевод уже существует (нарушение UNIQUE-констрейнта)
+     * или при ошибке SQL.
      *
      * @param conversion данные о кастомном переводе
      * @return true, если операция успешно выполнена
@@ -24,7 +26,7 @@ public interface CustomConversionRepository {
      * @return найденный перевод или Optional.empty() при отсутствии или ошибке
      */
     Optional<CustomConversion> findByChatIdFromAndAndTo(
-            long chatId, String from, String to
+            long chatId, long from, long to
     );
 
     /**
@@ -44,20 +46,21 @@ public interface CustomConversionRepository {
      * @return true, если перевод удалён
      */
     boolean deleteByChatIdAndFromAndTo(
-            long chatId, String from, String to
+            long chatId, long from, long to
     );
 
     /**
-     * Обновляет кастомный перевод пользователя.
+     * Обновляет курс кастомного перевода пользователя.
+     * Возвращает false, если перевод не найден или при ошибке SQL.
      *
      * @param chatId ID чата
      * @param from исходная единица
      * @param to целевая единица
      * @param rate новый курс
-     * @return true, если перевод удалён
+     * @return true, если перевод обновлён
      */
     boolean updateCustomConversion(
-            long chatId, String from, String to, BigDecimal rate
+            long chatId, long from, long to, BigDecimal rate
     );
 
     /**

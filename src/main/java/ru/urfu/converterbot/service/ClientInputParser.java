@@ -1,32 +1,38 @@
+
 package ru.urfu.converterbot.service;
 
+import org.jetbrains.annotations.NotNull;
+
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.*;
-import ru.urfu.converterbot.service.repository.CustomConversionRepository;
 
 import java.math.BigDecimal;
 import java.util.Objects;
-
-import org.jetbrains.annotations.NotNull;
+import java.util.Optional;
 
 /**
  * Парсер входных сообщений клиента для извлечения единиц измерения.
  */
 public class ClientInputParser implements Parser {
 
-    private final CustomConversionRepository customConversionRepository;
+    private final ConversionUnitRepository unitRepository;
 
     /** Слово-разделитель между единицами измерения. */
     private static final String TO_SEPARATOR = "to";
 
-    public ClientInputParser(CustomConversionRepository customConversionRepository) {
-        this.customConversionRepository = customConversionRepository;
+    public ClientInputParser(ConversionUnitRepository unitRepository) {
+        this.unitRepository = unitRepository;
     }
 
     @Override
-    public ConversionRequest parse(@NotNull String message, long chatId) throws InvalidUserInputException {
+    public ConversionRequest parse(@NotNull String message, long chatId)
+            throws InvalidUserInputException {
+
         Objects.requireNonNull(message, "Сообщение не может быть null");
-        var parts = message.split(" ");
+
+        String[] parts = message.trim().split("\\s+");
 
         if (parts.length != 4 || !parts[2].equalsIgnoreCase(TO_SEPARATOR)) {
             throw new InvalidUserInputException(message,
@@ -34,6 +40,7 @@ public class ClientInputParser implements Parser {
         }
 
         var value = parseValue(message, parts[0]);
+
         var from = parseUnit(message, parts[1], chatId);
         var to = parseUnit(message, parts[3], chatId);
 
@@ -41,49 +48,82 @@ public class ClientInputParser implements Parser {
     }
 
     /**
-     * Разбирает первый токен сообщения как число.
+     * Преобразует текстовый токен в число.
      *
-     * @param originalMessage исходное сообщение целиком (для текста ошибки)
-     * @param token текстовый токен с числовым значением
-     * @return разобранное значение
+     * @param originalMessage исходное сообщение
+     * @param token числовой токен
+     * @return числовое значение
      * @throws InvalidUserInputException если токен не является числом
      */
-    private BigDecimal parseValue(String originalMessage, String token) throws InvalidUserInputException {
+    private BigDecimal parseValue(String originalMessage, String token)
+            throws InvalidUserInputException {
         try {
             return new BigDecimal(token);
         } catch (NumberFormatException exception) {
-            throw new InvalidUserInputException(originalMessage,
-                    "Первое слово должно быть числом. Например: 100 USD to EUR");
+            throw new InvalidUserInputException(
+                    originalMessage,
+                    "Первое слово должно быть числом. Например: 100 USD to EUR"
+            );
         }
     }
 
     /**
-     * Распознаёт строковое имя единицы измерения, перебирая все известные
-     * enum-типы величин: валюты, длину, массу и температуру, а также
-     * кастомные единицы пользователя из базы данных.
+     * Распознаёт стандартную или пользовательскую единицу измерения.
      *
-     * @param originalMessage исходное сообщение целиком (для текста ошибки)
-     * @param token строковое имя единицы измерения
-     * @param chatId идентификатор чата пользователя
-     * @return распознанное значение
-     * @throws InvalidUserInputException если имя не найдено ни в одном из известных enum
+     * @param originalMessage исходное сообщение
+     * @param token код единицы измерения
+     * @param chatId идентификатор чата
+     * @return распознанная единица измерения
+     * @throws InvalidUserInputException если единица не найдена
      */
-    private QuantityType parseUnit(String originalMessage, String token, long chatId)
-            throws InvalidUserInputException {
-        var standard = QuantityType.fromCode(CurrencyType.class, token)
-                .<QuantityType>map(unit -> unit)
-                .or(() -> QuantityType.fromCode(LengthType.class, token).map(unit -> (QuantityType) unit))
-                .or(() -> QuantityType.fromCode(WeightType.class, token).map(unit -> (QuantityType) unit))
-                .or(() -> QuantityType.fromCode(TemperatureType.class, token).map(unit -> (QuantityType) unit));
+    private ConversionUnit parseUnit(
+            String originalMessage,
+            String token,
+            long chatId
+    ) throws InvalidUserInputException {
+
+        Optional<ConversionUnit> standard = findStandardUnit(token);
+
         if (standard.isPresent()) {
             return standard.get();
         }
 
-        var unitNames = customConversionRepository.findAllUnitNames(chatId);
-        if (unitNames.contains(token)) {
-            return new CustomQuantityType(token, chatId);
-        }
+        String normalized = token.trim();
 
-        throw new InvalidUserInputException(originalMessage, "Неизвестная единица измерения: " + token);
+        return unitRepository.findAllByChatId(chatId).stream()
+                .filter(unit ->
+                        unit.code().equalsIgnoreCase(normalized)
+                        || unit.name().equalsIgnoreCase(normalized)
+                        || unit.aliases().stream()
+                                .anyMatch(alias ->
+                                        alias.equalsIgnoreCase(normalized)
+                                )
+                )
+                .findFirst()
+                .orElseThrow(() -> new InvalidUserInputException(
+                        originalMessage,
+                        "Неизвестная единица измерения: " + token
+                ));
+    }
+
+    /**
+     * Ищет единицу среди стандартных категорий.
+     *
+     * @param code код или альтернативное название единицы
+     * @return найденная единица или пустой Optional
+     */
+    private Optional<ConversionUnit> findStandardUnit(String token) {
+        String normalized = token.trim();
+
+        return unitRepository.findAllStandard().stream()
+                .filter(unit ->
+                        unit.code().equalsIgnoreCase(normalized)
+                        || unit.name().equalsIgnoreCase(normalized)
+                        || unit.aliases().stream()
+                                .anyMatch(alias ->
+                                        alias.equalsIgnoreCase(normalized)
+                                )
+                )
+                .findFirst();
     }
 }

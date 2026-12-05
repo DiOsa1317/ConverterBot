@@ -1,8 +1,9 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.LengthData;
-import ru.urfu.converterbot.service.models.LengthType;
-import ru.urfu.converterbot.service.models.QuantityType;
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.domain.repository.ConversionRateRepository;
+import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,38 +14,61 @@ import java.util.Map;
  * Конвертер длины.
  */
 public class LengthConverter implements QuantityConverter {
+    private static final String BASE_UNIT_CODE = "m";
+    private static final String CATEGORY = "LENGTH";
 
-    private final LengthData lengthData;
+    private final ConversionRateRepository rateRepository;
+    private final ConversionUnitRepository unitRepository;
 
     /**
-     * Создаёт конвертер, получая данные о соотношении длин
+     * Создаёт конвертер с репозиторием коэффициентов.
      */
-    public LengthConverter(LengthData lengthData)  {
-        this.lengthData = lengthData;
+    public LengthConverter(ConversionRateRepository rateRepository, ConversionUnitRepository unitRepository) {
+        this.rateRepository = rateRepository;
+        this.unitRepository = unitRepository;
     }
 
     @Override
-    public BigDecimal convert(BigDecimal value, QuantityType from, QuantityType to) {
-        if (from == to) {
+    public BigDecimal convert(BigDecimal value, ConversionUnit from, ConversionUnit to) {
+        if (from.equals(to)) {
             return value;
         }
-        return value.multiply(lengthData.rates().get(from))
-                .divide(lengthData.rates().get(to), 10, RoundingMode.HALF_UP);
+
+        if (!CATEGORY.equalsIgnoreCase(from.category())
+                || !CATEGORY.equalsIgnoreCase(to.category())) {
+            throw new IllegalArgumentException(
+                    "LengthConverter поддерживает только единицы длины"
+            );
+        }
+
+        ConversionRate rate = rateRepository.findByCodes(from.code(), to.code())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Не найден коэффициент конвертации: "
+                                + from.code() + " -> " + to.code()));
+
+        return value.multiply(rate.multiplier())
+                .add(rate.offsetValue())
+                .setScale(4, RoundingMode.HALF_UP);
     }
 
     @Override
-    public Map<QuantityType, BigDecimal> getReferenceRates() {
-        var rates = new LinkedHashMap<QuantityType, BigDecimal>();
-        for (LengthType unit : LengthType.values()) {
-            if (unit != LengthType.METER) {
-                rates.put(unit, convert(BigDecimal.ONE, LengthType.METER, unit));
+    public Map<ConversionUnit, BigDecimal> getReferenceRates() {
+        ConversionUnit base = baseUnit();
+        Map<ConversionUnit, BigDecimal> rates = new LinkedHashMap<>();
+        for (ConversionUnit unit : unitRepository.findAll()) {
+            if (CATEGORY.equalsIgnoreCase(unit.category())
+                    && !unit.equals(base)) {
+                rates.put(unit, convert(BigDecimal.ONE, base, unit));
             }
         }
         return rates;
     }
 
     @Override
-    public QuantityType baseUnit() {
-        return LengthType.METER;
+    public ConversionUnit baseUnit() {
+        return unitRepository.findByCode(BASE_UNIT_CODE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "В БД не найдена базовая единица длины: " + BASE_UNIT_CODE
+                ));
     }
 }

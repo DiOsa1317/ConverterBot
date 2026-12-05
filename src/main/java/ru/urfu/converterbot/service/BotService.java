@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ru.urfu.converterbot.domain.repository.ConversionHistoryRepository;
 import ru.urfu.converterbot.service.converters.CurrencyConverter;
 import ru.urfu.converterbot.service.converters.CustomConverter;
 import ru.urfu.converterbot.service.converters.LengthConverter;
@@ -13,8 +14,6 @@ import ru.urfu.converterbot.service.converters.TemperatureConverter;
 import ru.urfu.converterbot.service.converters.WeightConverter;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
 import ru.urfu.converterbot.service.models.*;
-
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepository;
 
 /**
  * Диспетчер перевода величин.
@@ -69,14 +68,6 @@ public class BotService implements BotResponseProcessor {
         this.historyRepository = historyRepository;
     }
 
-    /**
-     * Обрабатывает входящее текстовое сообщение и возвращает ответ бота.
-     *
-     * @param chatId идентификатор чата пользователя
-     * @param messageText текст сообщения от пользователя; может быть {@code null}
-     * @return отформатированная строка ответа для отправки пользователю
-     * @throws InvalidUserInputException если запрос на конвертацию не удалось распознать
-     */
     @Override
     public String processBotResponse(long chatId, @Nullable String messageText) {
         try {
@@ -111,7 +102,7 @@ public class BotService implements BotResponseProcessor {
                 if (command == BotCommand.CUSTOM) {
                     return messageFormatter.invalidInput();
                 }
-                var converter = converterFor(command);
+                var converter = converterFor(command.name());
                 return messageFormatter.rates(command.title(),
                         converter.baseUnit(), converter.getReferenceRates());
             }
@@ -120,19 +111,20 @@ public class BotService implements BotResponseProcessor {
     }
 
     /**
-     * Возвращает конвертер, соответствующий команде справки.
+     * Возвращает конвертер, соответствующий категории величин.
      *
-     * @param command команда группы величин
-     * @return конвертер этой группы
+     * @param category категория величин
+     * @return конвертер этой категории
      */
-    private QuantityConverter converterFor(BotCommand command) {
-        return switch (command) {
-            case CURRENCY -> currencyConverter;
-            case LENGTH -> lengthConverter;
-            case WEIGHT -> weightConverter;
-            case TEMPERATURE -> temperatureConverter;
-            case CUSTOM -> customConverter;
-            default -> throw new IllegalArgumentException("Неизвестная команда: " + command);
+    private QuantityConverter converterFor(String category) {
+        return switch (category.toUpperCase()) {
+            case "CURRENCY" -> currencyConverter;
+            case "LENGTH" -> lengthConverter;
+            case "WEIGHT" -> weightConverter;
+            case "TEMPERATURE" -> temperatureConverter;
+            case "CUSTOM" -> customConverter;
+            default -> throw new IllegalArgumentException(
+                    "Неизвестная категория: " + category);
         };
     }
 
@@ -147,8 +139,11 @@ public class BotService implements BotResponseProcessor {
      */
     private String convert(long chatId, String messageText) throws InvalidUserInputException {
         var request = clientInputParser.parse(messageText, chatId);
-        var result = converterFor(request.from().group())
-                .convert(request.value(), request.from(), request.to());
+        var converter = request.from().isCustom() || request.to().isCustom()
+                ? customConverter
+                : converterFor(request.from().category());
+
+        var result = converter.convert(request.value(), request.from(), request.to());
 
         var formattedResult = messageFormatter.getResult(request, result);
 

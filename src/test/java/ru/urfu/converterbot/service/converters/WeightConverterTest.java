@@ -1,51 +1,86 @@
 package ru.urfu.converterbot.service.converters;
 
-import ru.urfu.converterbot.service.converters.models.WeightData;
-import ru.urfu.converterbot.service.models.WeightType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import ru.urfu.converterbot.domain.models.ConversionRate;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionRateRepository;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
+
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Тесты для WeightConverter. */
 public class WeightConverterTest {
 
-    /** Экземпляр конвертера массы, создаваемый заново перед каждым тестом. */
     private WeightConverter converter;
+    private FakeConversionUnitRepository unitRepository;
 
-    /**
-     * Создаёт конвертер массы перед каждым тестом.
-     */
     @BeforeEach
     void setUp() {
-        converter = new WeightConverter(new WeightData());
+        var repository = new FakeConversionRateRepository();
+        unitRepository = new FakeConversionUnitRepository();
+
+        var kilogram = new ConversionUnit(1L, null, "KILOGRAM", "Килограмм", "WEIGHT", List.of());
+        var gram = new ConversionUnit(2L, null, "GRAM", "Грамм", "WEIGHT", List.of());
+        var ton = new ConversionUnit(3L, null, "TON", "Тонна", "WEIGHT", List.of());
+        var pound = new ConversionUnit(4L, null, "POUND", "Фунт", "WEIGHT", List.of());
+        unitRepository.save(kilogram);
+        unitRepository.save(gram);
+        unitRepository.save(ton);
+        unitRepository.save(pound);
+
+        saveRate(repository, "KILOGRAM", "POUND", "2.2046226218");
+        saveRate(repository, "POUND", "KILOGRAM", "0.45359237");
+        saveRate(repository, "GRAM", "KILOGRAM", "0.001");
+        saveRate(repository, "TON", "KILOGRAM", "1000");
+        saveRate(repository, "KILOGRAM", "GRAM", "1000");
+
+        converter = new WeightConverter(repository, unitRepository);
     }
 
-    /**
-     * Проверяет перевод массы относительно килограммов в прямую
-     * и в обратную сторону.
-     *
-     * @param value    исходное значение
-     * @param from     имя исходной единицы
-     * @param to       имя целевой единицы
-     * @param expected ожидаемый результат перевода
-     */
-    @ParameterizedTest(name = "{0} {1} = {2}")
+    private void saveRate(
+            FakeConversionRateRepository repository,
+            String fromCode,
+            String toCode,
+            String multiplier
+    ) {
+        repository.saveOrUpdate(new ConversionRate(
+                fromCode,
+                toCode,
+                new BigDecimal(multiplier),
+                BigDecimal.ZERO
+        ));
+    }
+
+    @ParameterizedTest(name = "{0} {1} -> {2} = {3}")
     @CsvSource({
-            "1,    KILOGRAM, POUND,    2.2046226218",
-            "1,    POUND,    KILOGRAM, 0.45359237",
-            "1000, GRAM,     KILOGRAM, 1",
-            "1,    TON,      KILOGRAM, 1000",
-            "5,    KILOGRAM, GRAM,     5000"
+            "1, KILOGRAM, POUND, 2.2046226218",
+            "1, POUND, KILOGRAM, 0.45359237",
+            "1000, GRAM, KILOGRAM, 1",
+            "1, TON, KILOGRAM, 1000",
+            "5, KILOGRAM, GRAM, 5000"
     })
-    @DisplayName("Переводит единицы веса относительно килограммов")
-    void shouldConvertWeight(BigDecimal value, String from, String to, BigDecimal expected) {
-        BigDecimal result = converter.convert(value, WeightType.valueOf(from), WeightType.valueOf(to));
+    @DisplayName("Правильно переводит единицы массы")
+    void shouldConvertWeight(
+            BigDecimal value,
+            String fromCode,
+            String toCode,
+            BigDecimal expected
+    ) {
+        ConversionUnit from = unitRepository.findByCode(fromCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + fromCode));
+        ConversionUnit to = unitRepository.findByCode(toCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown unit: " + toCode));
+
+        BigDecimal result = converter.convert(value, from, to);
+
         assertEquals(0, expected.compareTo(result),
-                "Ожидалось " + expected + ", но получили " + result);
+                () -> "Ожидалось: " + expected + ", но получено: " + result);
     }
 }

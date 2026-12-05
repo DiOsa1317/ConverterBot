@@ -3,12 +3,14 @@ package ru.urfu.converterbot.keyboard;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
+import ru.urfu.converterbot.domain.models.CustomConversion;
+import ru.urfu.converterbot.domain.repository.ConversionUnitRepository;
 import ru.urfu.converterbot.keyboard.models.ButtonAction;
 import ru.urfu.converterbot.keyboard.models.ChatContext;
 import ru.urfu.converterbot.keyboard.models.KeyboardButton;
 import ru.urfu.converterbot.keyboard.models.KeyboardRow;
 import ru.urfu.converterbot.keyboard.models.KeyboardView;
-import ru.urfu.converterbot.service.models.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +18,11 @@ import java.util.List;
 /** Класс для создания клавиатур */
 public class KeyboardFactory {
     
+    private final ConversionUnitRepository unitRepository;
+
+    public KeyboardFactory(ConversionUnitRepository unitRepository) {
+        this.unitRepository = unitRepository;
+    }
     /**
      * Создаёт главное меню с категориями конвертации.
      *
@@ -40,10 +47,10 @@ public class KeyboardFactory {
      * @return клавиатура выбора исходной единицы и кнопка меню
      */
     @NotNull
-    public KeyboardView createSourceUnitKeyboard(@NotNull String conversionType) {
+    public KeyboardView createSourceUnitKeyboard(@NotNull String conversionType, long chatId) {
         var buttons = new ArrayList<KeyboardButton>();
-        for (QuantityType unit : unitsOf(conversionType)) {
-            buttons.add(new KeyboardButton(unit.getCode(), ButtonAction.FROM, unit.getCode()));
+        for (ConversionUnit unit : unitsOf(conversionType, chatId)) {
+            buttons.add(new KeyboardButton(getUnitDisplayName(unit), ButtonAction.FROM, unit.code()));
         }
         return toView(buttons, false);
     }
@@ -60,11 +67,16 @@ public class KeyboardFactory {
     @NotNull
     public KeyboardView createTargetUnitKeyboard(
                 @NotNull String conversionType, 
-                @NotNull String fromUnit) {
+                @NotNull String fromUnit,
+                long chatId) {
         var buttons = new ArrayList<KeyboardButton>();
-        for (QuantityType unit : unitsOf(conversionType)) {
-            if (!unit.getCode().equals(fromUnit)) {
-                buttons.add(new KeyboardButton(unit.getCode(), ButtonAction.TO, unit.getCode()));
+        for (ConversionUnit unit : unitsOf(conversionType, chatId)) {
+            if (!unit.code().equalsIgnoreCase(fromUnit)) {
+                buttons.add(new KeyboardButton(
+                        getUnitDisplayName(unit),
+                        ButtonAction.TO,
+                        unit.code()
+                ));
             }
         }
         return toView(buttons, false);
@@ -120,11 +132,14 @@ public class KeyboardFactory {
     /** Создает клавиатуру из кастомных конверсий пользователей (
      * @param conversions )*/
     @NotNull
-    public KeyboardView createCustomConversionList(List<CustomConversion> conversions) {
+    public KeyboardView createCustomConversionList(long chatId, List<CustomConversion> conversions) {
         var buttons = new ArrayList<KeyboardButton>();
         for (var conversion : conversions) {
-            buttons.add(new KeyboardButton(conversion.fromUnit() + " -> " + conversion.toUnit(),
-                    ButtonAction.CONVERT_CUSTOM, conversion.fromUnit() + ":" + conversion.toUnit()));
+            var from = findUnitName(chatId, conversion.fromUnitId());
+            var to = findUnitName(chatId, conversion.toUnitId());
+            buttons.add(new KeyboardButton(from + " -> " + to,
+                    ButtonAction.CONVERT_CUSTOM,
+                    conversion.fromUnitId() + ":" + conversion.toUnitId()));
         }
         return toView(buttons, false);
     }
@@ -132,11 +147,14 @@ public class KeyboardFactory {
     /** Создает клавиатуру для удаления кастомных конверсий пользователей (
      * @param conversions )*/
     @NotNull
-    public KeyboardView createCustomConversionDeleteList(List<CustomConversion> conversions) {
+    public KeyboardView createCustomConversionDeleteList(long chatId, List<CustomConversion> conversions) {
         var buttons = new ArrayList<KeyboardButton>();
         for (var conversion : conversions) {
-            buttons.add(new KeyboardButton("Удалить: " + conversion.fromUnit() + " -> " + conversion.toUnit(),
-                    ButtonAction.DELETE_CUSTOM_CONV, conversion.fromUnit() + ":" + conversion.toUnit()));
+            var from = findUnitName(chatId, conversion.fromUnitId());
+            var to = findUnitName(chatId, conversion.toUnitId());
+            buttons.add(new KeyboardButton("Удалить: " + from + " -> " + to,
+                    ButtonAction.DELETE_CUSTOM_CONV,
+                    conversion.fromUnitId() + ":" + conversion.toUnitId()));
         }
         return toView(buttons, false);
     }
@@ -144,13 +162,24 @@ public class KeyboardFactory {
     /** Создает клавиатуру для обновления кастомных конверсий пользователей (
      * @param conversions )*/
     @NotNull
-    public KeyboardView createCustomConversionUpdateList(List<CustomConversion> conversions) {
+    public KeyboardView createCustomConversionUpdateList(long chatId, List<CustomConversion> conversions) {
         var buttons = new ArrayList<KeyboardButton>();
         for (var conversion : conversions) {
-            buttons.add(new KeyboardButton("Обновить: " + conversion.fromUnit() + " -> " + conversion.toUnit(),
-                    ButtonAction.UPDATE_CUSTOM_CONV, conversion.fromUnit() + ":" + conversion.toUnit()));
+            var from = findUnitName(chatId, conversion.fromUnitId());
+            var to = findUnitName(chatId, conversion.toUnitId());
+            buttons.add(new KeyboardButton("Обновить: " + from + " -> " + to,
+                    ButtonAction.UPDATE_CUSTOM_CONV,
+                    conversion.fromUnitId() + ":" + conversion.toUnitId()));
         }
         return toView(buttons, false);
+    }
+
+    private String findUnitName(long chatId, long unitId) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .filter(unit -> unit.id() == unitId)
+                .map(this::getUnitDisplayName)
+                .findFirst()
+                .orElse("Неизвестная единица");
     }
 
     /**
@@ -160,11 +189,11 @@ public class KeyboardFactory {
      * @return подходящая клавиатура или {@code null}, если она не нужна
      */
     @Nullable
-    public KeyboardView createFor(ChatContext context) {
+    public KeyboardView createFor(ChatContext context, long chatId) {
         return switch (context.state()) {
             case IDLE -> createMainMenu();
-            case AWAITING_SOURCE -> createSourceUnitKeyboard(context.conversionType());
-            case AWAITING_TARGET -> createTargetUnitKeyboard(context.conversionType(), context.fromUnit());
+            case AWAITING_SOURCE -> createSourceUnitKeyboard(context.conversionType(), chatId);
+            case AWAITING_TARGET -> createTargetUnitKeyboard(context.conversionType(), context.fromUnit(), chatId);
             default -> null;
         };
     }
@@ -176,14 +205,10 @@ public class KeyboardFactory {
      * @return список единиц измерения; пустой список для неизвестной категории
      */
     @NotNull
-    public List<QuantityType> unitsOf(@NotNull String conversionType) {
-        return switch (conversionType) {
-            case "CURRENCY" -> List.of(CurrencyType.values());
-            case "LENGTH" -> List.of(LengthType.values());
-            case "WEIGHT" -> List.of(WeightType.values());
-            case "TEMPERATURE" -> List.of(TemperatureType.values());
-            default -> List.of();
-        };
+    public List<ConversionUnit> unitsOf(@NotNull String conversionType, long chatId) {
+        return unitRepository.findAllAvailableToChat(chatId).stream()
+                .filter(unit -> unit.category().equalsIgnoreCase(conversionType))
+                .toList();
     }
 
     /**
@@ -209,5 +234,9 @@ public class KeyboardFactory {
         }
 
         return new KeyboardView(rows);
+    }
+
+    private String getUnitDisplayName(ConversionUnit unit) {
+        return unit.isCustom() ? unit.name() : unit.code();
     }
 }

@@ -1,11 +1,8 @@
 package ru.urfu.converterbot.service;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
-import ru.urfu.converterbot.service.models.TemperatureType;
-import ru.urfu.converterbot.service.models.fakeClasses.FakeCustomConversionRepository;
-import ru.urfu.converterbot.service.models.CurrencyType;
-import ru.urfu.converterbot.service.models.CustomConversion;
-import ru.urfu.converterbot.service.models.CustomQuantityType;
+import ru.urfu.converterbot.service.models.fakeClasses.FakeConversionUnitRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Тесты для ClientInputParser.
@@ -29,35 +27,44 @@ public class ClientInputParserTest {
      */
     @BeforeEach
     void setUp() {
-        var repository = new FakeCustomConversionRepository();
+        var unitRepository = new FakeConversionUnitRepository();
 
-        repository.save(new CustomConversion(
-                "kk",
-                "mm",
-                new BigDecimal("2"),
-                1L
-        ));
-        clientInputParser = new ClientInputParser(repository);
+        var usd = new ConversionUnit(1L, null, "USD", "Доллар США", "CURRENCY", List.of());
+        var eur = new ConversionUnit(2L, null, "EUR", "Евро", "CURRENCY", List.of());
+        var rub = new ConversionUnit(3L, null, "RUB", "Российский рубль", "CURRENCY", List.of());
+        var cny = new ConversionUnit(4L, null, "CNY", "Китайский юань", "CURRENCY", List.of());
+        var kzt = new ConversionUnit(5L, null, "KZT", "Казахстанский тенге", "CURRENCY", List.of());
+        var celsius = new ConversionUnit(6L, null, "CELSIUS", "Градус Цельсия", "TEMPERATURE", List.of());
+        var fahrenheit = new ConversionUnit(7L, null, "FAHRENHEIT", "Градус Фаренгейта", "TEMPERATURE", List.of());
+        unitRepository.save(usd);
+        unitRepository.save(eur);
+        unitRepository.save(rub);
+        unitRepository.save(cny);
+        unitRepository.save(kzt);
+        unitRepository.save(celsius);
+        unitRepository.save(fahrenheit);
+
+        clientInputParser = new ClientInputParser(unitRepository);
     }
 
     /**
      * Проверяет, что валюты корректно извлекаются из входного сообщения.
-     * @throws InvalidUserInputException 
+     * @throws InvalidUserInputException
      */
     @Test
     @DisplayName("Правильно извлек валюты из текста пользователя")
     void shouldParseValidMessagesWithCurrency() throws InvalidUserInputException {
         var result = clientInputParser
                 .parse( "567 USD to CNY", 1);
-        assertEquals(CurrencyType.USD, result.from());
-        assertEquals(CurrencyType.CNY, result.to());
+        assertEquals("USD", result.from().code());
+        assertEquals("CNY", result.to().code());
     }
 
     /**
      * Проверяет, что регистр букв в единицах измерения не важен.
      *
      * @param input входное сообщение, записанное в смешанном регистре
-     * @throws InvalidUserInputException 
+     * @throws InvalidUserInputException
      */
     @ParameterizedTest(name = "Вход: '{0}'")
     @ValueSource(strings = {
@@ -67,8 +74,8 @@ public class ClientInputParserTest {
     @DisplayName("Считывает названия величин вне зависимости от регистра")
     void shouldParseValidMessagesWithLowercase(String input) throws InvalidUserInputException {
         var result = clientInputParser.parse(input, 1);
-        assertEquals(CurrencyType.EUR, result.from());
-        assertEquals(CurrencyType.KZT, result.to());
+        assertEquals("EUR", result.from().code());
+        assertEquals("KZT", result.to().code());
     }
 
 
@@ -113,14 +120,14 @@ public class ClientInputParserTest {
     /**
      * Проверяет, что единицы физических величин распознаются
      * наравне с валютами.
-     * @throws InvalidUserInputException 
+     * @throws InvalidUserInputException
      */
     @Test
     @DisplayName("Разбирает единицы физических величин")
     void shouldParsePhysicalUnits() throws InvalidUserInputException {
         var result = clientInputParser.parse("20 CELSIUS to FAHRENHEIT", 1);
-        assertEquals(TemperatureType.CELSIUS, result.from());
-        assertEquals(TemperatureType.FAHRENHEIT, result.to());
+        assertEquals("CELSIUS", result.from().code());
+        assertEquals("FAHRENHEIT", result.to().code());
     }
 
     /**
@@ -129,19 +136,15 @@ public class ClientInputParserTest {
     @Test
     @DisplayName("Распознаёт пользовательскую единицу измерения")
     void shouldParseCustomUnit() {
-        var repository = new FakeCustomConversionRepository();
+        var unitRepository = new FakeConversionUnitRepository();
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_kk", "kk", "CUSTOM", List.of()));
+        unitRepository.save(new ConversionUnit(0L, 1L, "c1_mm", "mm", "CUSTOM", List.of()));
 
-        repository.save(new CustomConversion(
-                "kk",
-                "mm",
-                new BigDecimal("2"),
-                1L
-        ));
-
-        var result = clientInputParser.parse("5 kk to mm", 1L);
+        var parser = new ClientInputParser(unitRepository);
+        var result = parser.parse("5 c1_kk to c1_mm", 1L);
 
         assertEquals(new BigDecimal("5"), result.value());
-        assertInstanceOf(CustomQuantityType.class, result.from());
-        assertInstanceOf(CustomQuantityType.class, result.to());
+        assertTrue(result.from() instanceof ConversionUnit);
+        assertTrue(result.to() instanceof ConversionUnit);
     }
 }

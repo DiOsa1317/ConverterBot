@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Map;
 
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.models.ConversionRequest;
-import ru.urfu.converterbot.service.models.QuantityType;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -74,22 +74,22 @@ public class BotMessageFormatter implements MessageFormatter {
     }
 
     @Override
-    public String rates(String title, QuantityType baseUnit, Map<QuantityType, BigDecimal> rates) {
+    public String rates(String title, ConversionUnit baseUnit, Map<ConversionUnit, BigDecimal> rates) {
         var builder = new StringBuilder(title).append(":").append(System.lineSeparator());
         rates.forEach((unit, rate) -> builder.append(String.format(Locale.US, RATE_LINE_TEMPLATE,
-                baseUnit.getCode(), rate, unit.getCode())));
+                baseUnit.name(), rate, unit.name())));
         return builder.toString();
     }
 
     @Override
     public String getResult(ConversionRequest request, BigDecimal result) {
         return String.format(Locale.US, RESULT_TEMPLATE,
-                request.value(), request.from().getCode(),
-                result, request.to().getCode());
+                request.value(), request.from().name(),
+                result, request.to().name());
     }
 
     @Override
-    public String currencyRates(QuantityType baseUnit, Map<QuantityType, BigDecimal> rates,
+    public String currencyRates(ConversionUnit baseUnit, Map<ConversionUnit, BigDecimal> rates,
                                 LocalDateTime lastUpdated
     ) {
         var builder = new StringBuilder(

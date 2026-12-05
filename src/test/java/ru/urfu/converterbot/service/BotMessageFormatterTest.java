@@ -3,10 +3,9 @@ package ru.urfu.converterbot.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import ru.urfu.converterbot.domain.models.ConversionUnit;
 import ru.urfu.converterbot.service.exceptions.InvalidUserInputException;
-import ru.urfu.converterbot.service.models.BotCommand;
 import ru.urfu.converterbot.service.models.ConversionRequest;
-import ru.urfu.converterbot.service.models.QuantityType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -170,7 +169,7 @@ class BotMessageFormatterTest {
     @DisplayName("Полное сообщение курсов валют с датой обновления")
     void testFullCurrencyRatesWithDate() {
         var baseUnit = createMockQuantityType("USD");
-        Map<QuantityType, BigDecimal> rates = new LinkedHashMap<>();
+        Map<ConversionUnit, BigDecimal> rates = new LinkedHashMap<>();
         rates.put(createMockQuantityType("EUR"), BigDecimal.valueOf(0.925));
         rates.put(createMockQuantityType("RUB"), BigDecimal.ONE);
 
@@ -189,7 +188,7 @@ class BotMessageFormatterTest {
     @DisplayName("Полное сообщение курсов валют без даты обновления")
     void testFullCurrencyRatesWithoutDate() {
         var baseUnit = createMockQuantityType("USD");
-        Map<QuantityType, BigDecimal> rates = new LinkedHashMap<>();
+        Map<ConversionUnit, BigDecimal> rates = new LinkedHashMap<>();
         rates.put(createMockQuantityType("EUR"), BigDecimal.valueOf(0.925));
 
         var result = formatter.currencyRates(baseUnit, rates, null);
@@ -205,7 +204,7 @@ class BotMessageFormatterTest {
     @DisplayName("Полное сообщение справочника курсов для группы длины")
     void testFullRatesLengthGroup() {
         var baseUnit = createMockQuantityType("METER");
-        Map<QuantityType, BigDecimal> rates = new LinkedHashMap<>();
+        Map<ConversionUnit, BigDecimal> rates = new LinkedHashMap<>();
         rates.put(createMockQuantityType("KILOMETER"), new BigDecimal("0.001"));
         rates.put(createMockQuantityType("MILE"), new BigDecimal("0.000621371"));
         rates.put(createMockQuantityType("CENTIMETER"), BigDecimal.valueOf(100));
@@ -223,7 +222,7 @@ class BotMessageFormatterTest {
     @DisplayName("Полное сообщение справочника курсов для группы температуры")
     void testFullRatesTemperatureGroup() {
         var baseUnit = createMockQuantityType("CELSIUS");
-        Map<QuantityType, BigDecimal> rates = new LinkedHashMap<>();
+        Map<ConversionUnit, BigDecimal> rates = new LinkedHashMap<>();
         rates.put(createMockQuantityType("FAHRENHEIT"), new BigDecimal("1.8"));
         rates.put(createMockQuantityType("KELVIN"), BigDecimal.ONE);
 
@@ -234,32 +233,19 @@ class BotMessageFormatterTest {
     }
 
     /**
-     * Создаёт тестовый экземпляр {@link QuantityType} с заданным кодом.
+     * Создаёт тестовый экземпляр {@link ConversionUnit} с заданным кодом.
      *
      * @param code строковый код единицы измерения или валюты
-     * @return анонимная реализация интерфейса QuantityType
+     * @return ConversionUnit с заданным кодом
      */
-    private QuantityType createMockQuantityType(String code) {
-        return new QuantityType() {
-            @Override
-            public String getCode() {
-                return code;
-            }
-
-            @Override
-            public List<String> getCodes() {
-                return List.of();
-            }
-
-            @Override
-            public BotCommand group() {
-                return null;
-            }
-
-            @Override
-            public String toString() {
-                return code;
-            }
-        };
+    private ConversionUnit createMockQuantityType(String code) {
+        return new ConversionUnit(
+                0L,
+                null,
+                code,
+                code,
+                code.substring(0, 1).toUpperCase() + code.substring(1).toLowerCase(),
+                List.of()
+        );
     }
 }

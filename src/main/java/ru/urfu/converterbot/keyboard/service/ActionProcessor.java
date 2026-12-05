@@ -7,9 +7,8 @@ import ru.urfu.converterbot.keyboard.KeyboardFactory;
 import ru.urfu.converterbot.keyboard.models.*;
 
 import ru.urfu.converterbot.service.BotResponseProcessor;
-import ru.urfu.converterbot.service.repository.CustomConversionRepository;
-
-import ru.urfu.converterbot.service.repository.ConversionHistoryRepository;
+import ru.urfu.converterbot.service.ConversionDataService;
+import ru.urfu.converterbot.service.HistoryDataService;
 
 import java.time.format.DateTimeFormatter;
 
@@ -31,8 +30,8 @@ public class ActionProcessor implements MessageProcessor {
     private final KeyboardFactory keyboardFactory;
     private final ConversionStateService stateService;
     private final BotResponseProcessor processor;
-    private final CustomConversionRepository customConversionRepository;
-    private final ConversionHistoryRepository historyRepository;
+    private final ConversionDataService conversionDataService;
+    public final HistoryDataService historyDataService;
 
     /**
      * Создаёт сервис диалога.
@@ -40,17 +39,18 @@ public class ActionProcessor implements MessageProcessor {
      * @param stateService хранилище состояний
      * @param keyboardFactory фабрика клавиатур
      * @param processor обработчик текстовых запросов
+     * @param conversionDataService сервис работы с данными конвертации
      */
     public ActionProcessor(@NotNull ConversionStateService stateService,
                            @NotNull KeyboardFactory keyboardFactory,
                            @NotNull BotResponseProcessor processor,
-                           @NotNull CustomConversionRepository customConversionRepository,
-                           @NotNull ConversionHistoryRepository historyRepository) {
+                           @NotNull ConversionDataService conversionDataService,
+                           @NotNull HistoryDataService historyDataService) {
         this.stateService = stateService;
         this.processor = processor;
         this.keyboardFactory = keyboardFactory;
-        this.customConversionRepository = customConversionRepository;
-        this.historyRepository = historyRepository;
+        this.conversionDataService = conversionDataService;
+        this.historyDataService = historyDataService;
     }
 
     @Override
@@ -62,7 +62,7 @@ public class ActionProcessor implements MessageProcessor {
         var context = stateService.getChatContext(chatId);
         if (data.equals("MENU")) {
             stateService.reset(chatId);
-            return replyFor(stateService.getChatContext(chatId));
+            return replyFor(chatId, stateService.getChatContext(chatId));
         }
         if (data.startsWith(ButtonAction.TYPE + ":")) {
             String type = data.substring(ButtonAction.TYPE.toString().length() + 1);
@@ -95,27 +95,27 @@ public class ActionProcessor implements MessageProcessor {
             return new BotReply(CUSTOM_STEP_ONE);
         }
         if (data.equals(ButtonAction.LIST_CUSTOM_CONV.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
-            return new BotReply(LIST_TITLE_TEXT, keyboardFactory.createCustomConversionList(list));
+            return new BotReply(LIST_TITLE_TEXT, keyboardFactory.createCustomConversionList(chatId, list));
         }
         if (data.equals(ButtonAction.DELETE_CUSTOM.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
             return new BotReply("Выберите конверсию для удаления:",
-                    keyboardFactory.createCustomConversionDeleteList(list));
+                    keyboardFactory.createCustomConversionDeleteList(chatId, list));
         }
         if (data.equals(ButtonAction.UPDATE_CUSTOM.toString())) {
-            var list = customConversionRepository.findAllOutgoing(chatId);
+            var list = conversionDataService.findAllOutgoing(chatId);
             if (list.isEmpty()) {
                 return new BotReply(EMPTY_LIST_TEXT, keyboardFactory.createCustomConversionMenu());
             }
             return new BotReply("Выберите конверсию для обновления:",
-                    keyboardFactory.createCustomConversionUpdateList(list));
+                    keyboardFactory.createCustomConversionUpdateList(chatId, list));
         }
         if (data.startsWith(ButtonAction.CONVERT_CUSTOM + ":")) {
             var pair = data.substring(ButtonAction.CONVERT_CUSTOM.toString().length() + 1);
@@ -123,9 +123,24 @@ public class ActionProcessor implements MessageProcessor {
             if (parts.length != 2) {
                 return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
             }
-            stateService.updateContext(chatId, new ChatContext(State.AWAITING_CUSTOM_CONVERT_NUMBER,
-                    null, parts[0], parts[1], null));
-            return new BotReply("Введите число для конвертации " + parts[0] + " в " + parts[1] + ":");
+            try {
+                long fromId = Long.parseLong(parts[0]);
+                long toId = Long.parseLong(parts[1]);
+                var from = conversionDataService.findUnitById(chatId, fromId);
+                var to = conversionDataService.findUnitById(chatId, toId);
+                if (from.isEmpty() || to.isEmpty()) {
+                    return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+                }
+                if (conversionDataService.findCustomConversion(chatId, fromId, toId).isEmpty()) {
+                    return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+                }
+                stateService.updateContext(chatId, new ChatContext(State.AWAITING_CUSTOM_CONVERT_NUMBER,
+                        null, parts[0], parts[1], null));
+                return new BotReply("Введите число для конвертации "
+                        + from.get().name() + " в " + to.get().name() + ":");
+            } catch (NumberFormatException e) {
+                return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+            }
         }
         if (data.startsWith(ButtonAction.DELETE_CUSTOM_CONV + ":")) {
             var pair = data.substring(ButtonAction.DELETE_CUSTOM_CONV.toString().length() + 1);
@@ -133,9 +148,15 @@ public class ActionProcessor implements MessageProcessor {
             if (parts.length != 2) {
                 return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
             }
-            customConversionRepository.deleteByChatIdAndFromAndTo(chatId, parts[0], parts[1]);
-            return new BotReply("Удалено: " + parts[0] + " -> " + parts[1],
-                    keyboardFactory.createCustomConversionMenu());
+            try {
+                long fromId = Long.parseLong(parts[0]);
+                long toId = Long.parseLong(parts[1]);
+                boolean deleted = conversionDataService.deleteCustomConversion(chatId, fromId, toId);
+                return new BotReply(deleted ? "Кастомная конверсия удалена." : "Не удалось удалить конверсию.",
+                        keyboardFactory.createCustomConversionMenu());
+            } catch (NumberFormatException e) {
+                return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+            }
         }
         if (data.startsWith(ButtonAction.UPDATE_CUSTOM_CONV + ":")) {
             var pair = data.substring(ButtonAction.UPDATE_CUSTOM_CONV.toString().length() + 1);
@@ -143,9 +164,22 @@ public class ActionProcessor implements MessageProcessor {
             if (parts.length != 2) {
                 return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
             }
-            stateService.updateContext(chatId, new ChatContext(State.AWAITING_UPDATE_CUSTOM_RATE,
-                    null, parts[0], parts[1], null));
-            return new BotReply("Введите число для обновления курса " + parts[0] + " в " + parts[1] + ":");
+            try {
+                long fromId = Long.parseLong(parts[0]);
+                long toId = Long.parseLong(parts[1]);
+                var from = conversionDataService.findUnitById(chatId, fromId);
+                var to = conversionDataService.findUnitById(chatId, toId);
+                if (from.isEmpty() || to.isEmpty()
+                        || conversionDataService.findCustomConversion(chatId, fromId, toId).isEmpty()) {
+                    return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+                }
+                stateService.updateContext(chatId, new ChatContext(State.AWAITING_UPDATE_CUSTOM_RATE,
+                        null, parts[0], parts[1], null));
+                return new BotReply("Введите число для обновления курса "
+                        + from.get().name() + " в " + to.get().name() + ":");
+            } catch (NumberFormatException e) {
+                return new BotReply(WRONG_PAIR_TEXT, keyboardFactory.createCustomConversionMenu());
+            }
         }
 
         if (data.equals(ButtonAction.HISTORY.toString())) {
@@ -162,36 +196,26 @@ public class ActionProcessor implements MessageProcessor {
             }
         }
         if (data.equals("HISTORY_CLEAR")) {
-            historyRepository.deleteAll(chatId);
+            historyDataService.deleteHistory(chatId);
             return new BotReply("История конвертаций очищена.",
                     keyboardFactory.createMainMenu());
         }
         return new BotReply(STALE_BUTTON_TEXT);
     }
 
-    /** Возвращает ответ для пользователя и перемещает на следующий этап
-     * @param chatId - id чата
-     * @param next - следующий контекст чата
-     * @return ответ бота
-     * */
-    private BotReply moveTo(long chatId, ChatContext next) {
+    @Override
+    public BotReply moveTo(long chatId, ChatContext next) {
         stateService.updateContext(chatId, next);
-        return replyFor(next);
+        return replyFor(chatId, next);
     }
 
-    /** Подбирает ответ для пользователя в зависимости от контекста
-     * @param context - следующий контекст чата
-     * @return ответ бота
-     * */
-    private BotReply replyFor(ChatContext context) {
-        return new BotReply(promptFor(context), keyboardFactory.createFor(context));
+    @Override
+    public BotReply replyFor(long chatId, ChatContext context) {
+        return new BotReply(promptFor(context), keyboardFactory.createFor(context, chatId));
     }
 
-    /** Подбирает строковую часть ответа для пользователя в зависимости от контекста
-     * @param context - следующий контекст чата
-     * @return строковая часть ответа
-     * */
-    private String promptFor(ChatContext context) {
+    @Override
+    public String promptFor(ChatContext context) {
         return switch (context.state()) {
             case IDLE -> "Выберите тип перевода:";
             case AWAITING_NUMBER -> "Введите число x, где 0 <= x < 10^9. "
@@ -207,15 +231,9 @@ public class ActionProcessor implements MessageProcessor {
         };
     }
 
-    /**
-     * Формирует страницу истории конвертаций.
-     *
-     * @param chatId идентификатор чата
-     * @param page номер страницы, начиная с нуля
-     * @return сообщение с историей и клавиатурой
-     */
-    private BotReply showHistoryPage(long chatId, int page) {
-        int total = historyRepository.count(chatId);
+    @Override
+    public BotReply showHistoryPage(long chatId, int page) {
+        int total = historyDataService.countHistory(chatId);
         if (total == 0) {
             return new BotReply("История конвертаций пока пуста.",
                     keyboardFactory.createMainMenu());
@@ -226,7 +244,7 @@ public class ActionProcessor implements MessageProcessor {
             return new BotReply("Такой страницы истории нет.", keyboardFactory.createMainMenu());
         }
 
-        var history = historyRepository.findPage(
+        var history = historyDataService.findHistoryPage(
                 chatId,
                 PAGE_SIZE,
                 page * PAGE_SIZE
@@ -248,7 +266,7 @@ public class ActionProcessor implements MessageProcessor {
                     .append(" → ")
                     .append(entry.result())
                     .append("   ")
-                    .append("(" + entry.createdAt().format(HISTORY_DATE_FORMAT) + ")")
+                    .append("(" + HISTORY_DATE_FORMAT.format(entry.createdAt()) + ")")
                     .append("\n");
         }
 

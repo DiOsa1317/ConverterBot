@@ -1,54 +1,38 @@
 package ru.urfu.converterbot.db;
 
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
+import java.util.Properties;
 
 /**
- *  Конфигурация подключения к встроенной БД H2.
+ *  Подключение к встроенной БД H2.
  * */
 public class DatabaseConfig {
-    private static final String JDBC_URL = "jdbc:h2:./converterbot";
-    private static final String JDBC_USER = "converter";
-    private static final String JDBC_PASSWORD = "";
 
-    /** Подключается к базе данных */
-    public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASSWORD);
+    public final String jdbcUrl;
+    public final String jdbcUser;
+    public final String jdbcPassword;
+
+    public DatabaseConfig() {
+        this("config.properties");
     }
 
-    /**
-     * Создает таблицы на основе SQL-схемы.
-     */
-    public void initSchema() throws SQLException {
-        String schema = loadSchema();
-
-        try (var connection = getConnection();
-             var statement = connection.createStatement()) {
-
-            for (String sql : schema.split(";")) {
-                if (!sql.isBlank()) {
-                    statement.execute(sql);
-                }
-            }
-        }
-    }
-
-    private String loadSchema() throws SQLException {
-        try (InputStream input = getClass()
-                .getClassLoader()
-                .getResourceAsStream("db/schema.sql")) {
-
-            if (input == null) {
-                throw new SQLException("Файл db/schema.sql не найден");
-            }
-
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+    public DatabaseConfig(String configFileName) {
+        var properties = new Properties();
+        try (InputStream input = new FileInputStream(configFileName)) {
+            properties.load(input);
         } catch (IOException e) {
-            throw new SQLException("Не удалось прочитать SQL-схему", e);
+            throw new RuntimeException("Не удалось загрузить конфигурацию: " + configFileName, e);
         }
+        this.jdbcUrl = properties.getProperty("db.url", "jdbc:h2:./converterbot");
+        this.jdbcUser = properties.getProperty("db.user", "converter");
+        this.jdbcPassword = properties.getProperty("db.password", "");
+    }
+
+    public DatabaseConfig(String jdbcUrl, String jdbcUser, String jdbcPassword) {
+        this.jdbcUrl = jdbcUrl;
+        this.jdbcUser = jdbcUser;
+        this.jdbcPassword = jdbcPassword;
     }
 }
