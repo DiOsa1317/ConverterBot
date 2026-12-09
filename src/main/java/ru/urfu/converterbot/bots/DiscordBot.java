@@ -7,8 +7,6 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.commands.OptionMapping;
-import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -143,26 +141,8 @@ public class DiscordBot extends ListenerAdapter {
             case "temperature" -> "/temperature";
             case "weight" -> "/weight";
             case "length" -> "/length";
-            case "convert" -> convertQuery(event);
             default -> null;
         };
-    }
-
-    /**
-     * Формирует запрос конвертации из опций команды {@code /convert}.
-     *
-     * @param event событие вызова слэш-команды
-     * @return запрос вида {@code "{число} {единица1} to {единица2}"}
-     *         или {@code null}, если опции отсутствуют
-     */
-    private static String convertQuery(SlashCommandInteractionEvent event) {
-        OptionMapping value = event.getOption("value");
-        OptionMapping from = event.getOption("from");
-        OptionMapping to = event.getOption("to");
-        if (value == null || from == null || to == null) {
-            return null;
-        }
-        return value.getAsString() + " " + from.getAsString() + " to " + to.getAsString();
     }
 
     /**
@@ -221,11 +201,7 @@ public class DiscordBot extends ListenerAdapter {
                         Commands.slash("currency", "Курсы валют"),
                         Commands.slash("temperature", "Температура"),
                         Commands.slash("weight", "Вес"),
-                        Commands.slash("length", "Длина"),
-                        Commands.slash("convert", "Конвертировать")
-                                .addOption(OptionType.STRING, "value", "Число", true)
-                                .addOption(OptionType.STRING, "from", "Исходная единица", true)
-                                .addOption(OptionType.STRING, "to", "Целевая единица", true)
+                        Commands.slash("length", "Длина")
                 )
                 .queue();
     }
