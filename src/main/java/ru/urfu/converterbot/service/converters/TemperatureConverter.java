@@ -48,7 +48,7 @@ public class TemperatureConverter implements QuantityConverter {
 
         return value.multiply(rate.multiplier())
                 .add(rate.offsetValue())
-                .setScale(4, RoundingMode.HALF_UP);
+                .setScale(10, RoundingMode.HALF_UP);
     }
 
     @Override
