@@ -12,6 +12,7 @@ import ru.urfu.converterbot.domain.models.CustomConversion;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,8 +29,10 @@ class CustomConversionRepositoryImplTest {
 
     @BeforeEach
     void setUp() throws SQLException {
-        String url = "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
-        db = new DatabaseConfig(url, "sa", "");
+        var props = new Properties();
+        props.setProperty("db.url", "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
+        props.setProperty("db.user", "sa");
+        db = new DatabaseConfig("config/database.properties", props);
         sqlExecutor = new SqlExecutor(db);
         new DatabaseInitializer(sqlExecutor).initSchema();
         unitRepository = new ConversionUnitRepositoryImpl(sqlExecutor);

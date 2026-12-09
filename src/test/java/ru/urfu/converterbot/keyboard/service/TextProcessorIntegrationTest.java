@@ -67,7 +67,7 @@ class TextProcessorIntegrationTest extends IntegrationTestBase {
 
         var reply = textProcessor.handle(1L, "10 c1_cookie to c1_calorie");
 
-        assertTrue(reply.text().contains("10.0000 c1_cookie = 3000.0000 c1_calorie"));
+        assertTrue(reply.text().contains("10.0000 cookie = 3000.0000 calorie"));
     }
 
     /**

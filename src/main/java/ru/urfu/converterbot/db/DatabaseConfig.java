@@ -1,38 +1,63 @@
 package ru.urfu.converterbot.db;
 
-import java.io.FileInputStream;
+import ru.urfu.converterbot.config.PropertiesReader;
+
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Properties;
 
 /**
- *  Подключение к встроенной БД H2.
- * */
+ * Параметры подключения к встроенной БД H2.
+ * <p>
+ * Хранит URL, пользователя и пароль для установления соединения.
+ * Значения читаются из файла {@code config/database.properties}.
+ */
 public class DatabaseConfig {
 
     public final String jdbcUrl;
+
     public final String jdbcUser;
+
     public final String jdbcPassword;
 
-    public DatabaseConfig() {
-        this("config.properties");
+    /**
+     * Создаёт конфигурацию
+     *
+     * @param fileName путь к файлу конфигурации
+     * @throws IOException           если файл не удалось прочитать
+     * @throws IllegalStateException если {@code db.url} или {@code db.user} отсутствуют
+     */
+    public DatabaseConfig(String fileName) throws IOException {
+        this(fileName, new PropertiesReader().read(fileName));
     }
 
-    public DatabaseConfig(String configFileName) {
-        var properties = new Properties();
-        try (InputStream input = new FileInputStream(configFileName)) {
-            properties.load(input);
-        } catch (IOException e) {
-            throw new RuntimeException("Не удалось загрузить конфигурацию: " + configFileName, e);
+    /**
+     * Создаёт конфигурацию из готовых свойств.
+     * @param fileName имя файла для текста ошибки
+     * @param props    загруженные свойства
+     * @throws IllegalStateException если {@code db.url} или {@code db.user} отсутствуют
+     */
+    public DatabaseConfig(String fileName, Properties props) {
+        this.jdbcUrl = require(fileName, props, "db.url");
+        this.jdbcUser = require(fileName, props, "db.user");
+        this.jdbcPassword = props.getProperty("db.password", "");
+    }
+
+    /**
+     * Возвращает значение обязательного параметра конфигурации.
+     *
+     * @param fileName имя файла для текста ошибки
+     * @param props    загруженные свойства
+     * @param key      ключ обязательного параметра
+     * @return значение параметра
+     * @throws IllegalStateException если параметр отсутствует или пуст
+     */
+    private String require(String fileName, Properties props, String key) {
+        var value = props.getProperty(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(
+                    "В файле " + fileName + " отсутствует параметр: " + key
+            );
         }
-        this.jdbcUrl = properties.getProperty("db.url", "jdbc:h2:./converterbot");
-        this.jdbcUser = properties.getProperty("db.user", "converter");
-        this.jdbcPassword = properties.getProperty("db.password", "");
-    }
-
-    public DatabaseConfig(String jdbcUrl, String jdbcUser, String jdbcPassword) {
-        this.jdbcUrl = jdbcUrl;
-        this.jdbcUser = jdbcUser;
-        this.jdbcPassword = jdbcPassword;
+        return value;
     }
 }

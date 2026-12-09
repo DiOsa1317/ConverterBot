@@ -1,16 +1,21 @@
 package ru.urfu.converterbot;
 
+import ru.urfu.converterbot.bots.DiscordBot;
 import ru.urfu.converterbot.bots.TelegramBot;
+import ru.urfu.converterbot.config.DiscordBotConfig;
+import ru.urfu.converterbot.config.TelegramBotConfig;
 import ru.urfu.converterbot.db.DatabaseConfig;
+import ru.urfu.converterbot.keyboard.renderers.DiscordKeyboardRenderer;
 import ru.urfu.converterbot.keyboard.renderers.TelegramKeyboardRenderer;
 
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 
 /**
- * Точка входа в приложение TelegramBot.
- * Отвечает за загрузку конфигурации, создание логики бота
- * и его регистрацию в Telegram API через механизм Long Polling.
+ * Точка входа в приложение.
+ * <p>
+ * Отвечает за загрузку конфигураций Telegram и Discord ботов, инициализацию
+ * общей логики и хранилища, а также запуск обоих ботов.
  */
 public class BotApplication {
 
@@ -26,26 +31,30 @@ public class BotApplication {
      */
     public static void main(String[] args) {
         try {
-            var configuration = new BotConfiguration("config.properties",
-                    "bot.token", "bot.username");
-            var config = configuration.loadConfiguration();
+            var telegramConfig = new TelegramBotConfig("config/telegram.properties");
+            var discordConfig = new DiscordBotConfig("config/discord.properties");
+            var dbConfig = new DatabaseConfig("config/database.properties");
             logger.info("Конфигурация успешно загружена");
-
-            var dbConnection = new DatabaseConfig();
-            var context = new BotApplicationContext(dbConnection);
+            var context = new BotApplicationContext(dbConfig);
             context.start();
             var botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
 
-            var keyBotToken = config.getProperty(configuration.keyBotToken());
-            var keyBotUsername = config.getProperty(configuration.keyBotUsername());
             var telegramBot = new TelegramBot(
-                    keyBotToken,
-                    keyBotUsername,
+                    telegramConfig.token(),
+                    telegramConfig.username(),
                     botLogic.getTextProcessor(),
                     botLogic.getActionProcessor(),
                     new TelegramKeyboardRenderer()
             );
             telegramBot.start();
+
+            var discordBot = new DiscordBot(
+                    discordConfig.token(),
+                    botLogic.getTextProcessor(),
+                    botLogic.getActionProcessor(),
+                    new DiscordKeyboardRenderer()
+            );
+            discordBot.start();
         } catch (Exception e) {
             logger.error("Ошибка при запуске", e);
             System.exit(1);

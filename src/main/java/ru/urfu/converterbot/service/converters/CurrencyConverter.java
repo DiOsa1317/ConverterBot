@@ -54,7 +54,7 @@ public class CurrencyConverter implements QuantityConverter {
                                 + from.code() + " -> " + to.code()));
         return value.multiply(rate.multiplier())
                 .add(rate.offsetValue())
-                .setScale(4, RoundingMode.HALF_UP);
+                .setScale(10, RoundingMode.HALF_UP);
     }
 
     @Override
