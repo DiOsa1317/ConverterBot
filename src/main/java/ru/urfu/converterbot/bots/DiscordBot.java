@@ -102,10 +102,6 @@ public class DiscordBot extends ListenerAdapter {
 
     /**
      * Обрабатывает вызов слэш-команды.
-     * <p>
-     * Команда преобразуется в текст, понятный {@link TextProcessor},
-     * после чего ответ отправляется новым сообщением.
-     *
      * @param event событие вызова слэш-команды
      */
     @Override

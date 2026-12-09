@@ -3,22 +3,11 @@ package ru.urfu.converterbot.config;
 import java.io.IOException;
 import java.util.Properties;
 
-/**
- * Конфигурация Telegram-бота.
- * <p>
- * Хранит параметры, необходимые для запуска бота: токен и имя пользователя.
- * Значения читаются из файла конфигурации один раз при создании объекта.
- */
+/** Конфигурация Telegram-бота */
 public class TelegramBotConfig {
 
-    /**
-     * Токен авторизации Telegram-бота.
-     */
     private final String token;
 
-    /**
-     * Имя пользователя Telegram-бота.
-     */
     private final String username;
 
     /**

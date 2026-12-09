@@ -13,23 +13,14 @@ import java.util.Properties;
  */
 public class DatabaseConfig {
 
-    /**
-     * JDBC-URL базы данных.
-     */
     public final String jdbcUrl;
 
-    /**
-     * Имя пользователя БД.
-     */
     public final String jdbcUser;
 
-    /**
-     * Пароль пользователя БД. Может быть пустым.
-     */
     public final String jdbcPassword;
 
     /**
-     * Создаёт конфигурацию, читая параметры из указанного файла.
+     * Создаёт конфигурацию
      *
      * @param fileName путь к файлу конфигурации
      * @throws IOException           если файл не удалось прочитать
@@ -41,9 +32,6 @@ public class DatabaseConfig {
 
     /**
      * Создаёт конфигурацию из готовых свойств.
-     * <p>
-     * Используется, в частности, в тестах с in-memory базой, когда читать файл не требуется.
-     *
      * @param fileName имя файла для текста ошибки
      * @param props    загруженные свойства
      * @throws IllegalStateException если {@code db.url} или {@code db.user} отсутствуют
