@@ -3,21 +3,19 @@ package ru.urfu.converterbot;
 import ru.urfu.converterbot.bots.DiscordBot;
 import ru.urfu.converterbot.bots.TelegramBot;
 import ru.urfu.converterbot.config.DiscordBotConfig;
-import ru.urfu.converterbot.config.PropertiesReader;
 import ru.urfu.converterbot.config.TelegramBotConfig;
 import ru.urfu.converterbot.db.DatabaseConfig;
 import ru.urfu.converterbot.keyboard.renderers.DiscordKeyboardRenderer;
 import ru.urfu.converterbot.keyboard.renderers.TelegramKeyboardRenderer;
 
-import java.util.Properties;
-
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 
 /**
- * Точка входа в приложение TelegramBot.
- * Отвечает за загрузку конфигурации, создание логики бота
- * и его регистрацию в Telegram API через механизм Long Polling.
+ * Точка входа в приложение.
+ * <p>
+ * Отвечает за загрузку конфигураций Telegram и Discord ботов, инициализацию
+ * общей логики и хранилища, а также запуск обоих ботов.
  */
 public class BotApplication {
 
@@ -33,21 +31,10 @@ public class BotApplication {
      */
     public static void main(String[] args) {
         try {
-            var reader = new PropertiesReader();
-            var telegramConfig = new TelegramBotConfig(
-                    "config/telegram.properties",
-                    reader.read("config/telegram.properties"));
-            var discordConfig = new DiscordBotConfig(
-                    "config/discord.properties",
-                    reader.read("config/discord.properties"));
-            var dbProperties = reader.read("config/database.properties");
+            var telegramConfig = new TelegramBotConfig("config/telegram.properties");
+            var discordConfig = new DiscordBotConfig("config/discord.properties");
+            var dbConfig = new DatabaseConfig("config/database.properties");
             logger.info("Конфигурация успешно загружена");
-
-            var dbConfig = new DatabaseConfig(
-                    require(dbProperties, "config/database.properties", "db.url"),
-                    require(dbProperties, "config/database.properties", "db.user"),
-                    dbProperties.getProperty("db.password", "")
-            );
             var context = new BotApplicationContext(dbConfig);
             context.start();
             var botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
@@ -72,24 +59,5 @@ public class BotApplication {
             logger.error("Ошибка при запуске", e);
             System.exit(1);
         }
-    }
-
-    /**
-     * Возвращает значение обязательного параметра конфигурации.
-     *
-     * @param props    загруженные свойства
-     * @param fileName имя файла конфигурации (для сообщения об ошибке)
-     * @param key      ключ обязательного параметра
-     * @return значение параметра
-     * @throws IllegalStateException если параметр отсутствует или пуст
-     */
-    private static String require(Properties props, String fileName, String key) {
-        var value = props.getProperty(key);
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException(
-                    "В файле " + fileName + " отсутствует параметр: " + key
-            );
-        }
-        return value;
     }
 }

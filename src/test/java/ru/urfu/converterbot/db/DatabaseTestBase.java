@@ -7,6 +7,7 @@ import ru.urfu.converterbot.BotLogic;
 import ru.urfu.converterbot.domain.repository.*;
 
 import java.sql.SQLException;
+import java.util.Properties;
 import java.util.UUID;
 
 public abstract class DatabaseTestBase {
@@ -22,7 +23,10 @@ public abstract class DatabaseTestBase {
 
     @BeforeEach
     void initDatabase() throws SQLException {
-        db = new DatabaseConfig("jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        var props = new Properties();
+        props.setProperty("db.url", "jdbc:h2:mem:test_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
+        props.setProperty("db.user", "sa");
+        db = new DatabaseConfig("config/database.properties", props);
 
         context = new BotApplicationContext(db);
         botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
