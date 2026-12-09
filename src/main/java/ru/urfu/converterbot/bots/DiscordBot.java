@@ -4,8 +4,12 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import net.dv8tion.jda.api.interactions.commands.OptionType;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
@@ -99,6 +103,69 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /**
+     * Обрабатывает вызов слэш-команды.
+     * <p>
+     * Команда преобразуется в текст, понятный {@link TextProcessor},
+     * после чего ответ отправляется новым сообщением.
+     *
+     * @param event событие вызова слэш-команды
+     */
+    @Override
+    public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+        long chatId = event.getChannel().getIdLong();
+        String text = slashCommandText(event);
+        if (text == null) {
+            event.reply("Неизвестная команда.").setEphemeral(true).queue();
+            return;
+        }
+        var reply = textProcessor.handle(chatId, text);
+        List<ActionRow> components = keyboardRenderer.render(reply.keyboard());
+        var action = event.reply(limit(reply.text()));
+        if (!components.isEmpty()) {
+            action.setComponents(components);
+        }
+        action.queue();
+    }
+
+    /**
+     * Преобразует слэш-команду в текстовый запрос для {@link TextProcessor}.
+     *
+     * @param event событие вызова слэш-команды
+     * @return текст запроса или {@code null}, если команда неизвестна/некорректна
+     */
+    private static String slashCommandText(SlashCommandInteractionEvent event) {
+        return switch (event.getName()) {
+            case "start" -> "/start";
+            case "help" -> "/help";
+            case "menu" -> "/menu";
+            case "history" -> "/history";
+            case "currency" -> "/currency";
+            case "temperature" -> "/temperature";
+            case "weight" -> "/weight";
+            case "length" -> "/length";
+            case "convert" -> convertQuery(event);
+            default -> null;
+        };
+    }
+
+    /**
+     * Формирует запрос конвертации из опций команды {@code /convert}.
+     *
+     * @param event событие вызова слэш-команды
+     * @return запрос вида {@code "{число} {единица1} to {единица2}"}
+     *         или {@code null}, если опции отсутствуют
+     */
+    private static String convertQuery(SlashCommandInteractionEvent event) {
+        OptionMapping value = event.getOption("value");
+        OptionMapping from = event.getOption("from");
+        OptionMapping to = event.getOption("to");
+        if (value == null || from == null || to == null) {
+            return null;
+        }
+        return value.getAsString() + " " + from.getAsString() + " to " + to.getAsString();
+    }
+
+    /**
      * Отправляет ответ в канал новым сообщением.
      *
      * @param channel канал для отправки
@@ -137,6 +204,29 @@ public class DiscordBot extends ListenerAdapter {
                 .addEventListeners(this)
                 .build();
         jda.awaitReady();
+        registerSlashCommands();
         logger.info("Discord-бот '{}' успешно подключен.", jda.getSelfUser().getName());
+    }
+
+    /**
+     * Регистрирует глобальные слэш-команды бота.
+     */
+    private void registerSlashCommands() {
+        jda.updateCommands()
+                .addCommands(
+                        Commands.slash("start", "Запустить бота"),
+                        Commands.slash("help", "Помощь"),
+                        Commands.slash("menu", "Главное меню"),
+                        Commands.slash("history", "История конвертаций"),
+                        Commands.slash("currency", "Курсы валют"),
+                        Commands.slash("temperature", "Температура"),
+                        Commands.slash("weight", "Вес"),
+                        Commands.slash("length", "Длина"),
+                        Commands.slash("convert", "Конвертировать")
+                                .addOption(OptionType.STRING, "value", "Число", true)
+                                .addOption(OptionType.STRING, "from", "Исходная единица", true)
+                                .addOption(OptionType.STRING, "to", "Целевая единица", true)
+                )
+                .queue();
     }
 }
