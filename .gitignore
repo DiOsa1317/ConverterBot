@@ -39,7 +39,9 @@ build/
 ### Mac OS ###
 .DS_Store
 
-config.properties
+config/telegram.properties
+config/database.properties
+config/discord.properties
 AGENTS.md
 opencode.json
 dependency-reduced-pom.xml
