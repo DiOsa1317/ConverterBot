@@ -1,0 +1,11 @@
+services:
+  converter-bot:
+    build: .
+    container_name: converter-bot
+    restart: unless-stopped
+    volumes:
+      - ./config:/app/config:ro
+      - converterbot-data:/app/data
+
+volumes:
+  converterbot-data:
