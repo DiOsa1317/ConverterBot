@@ -8,21 +8,17 @@ import ru.urfu.converterbot.db.DatabaseConfig;
 import ru.urfu.converterbot.keyboard.renderers.DiscordKeyboardRenderer;
 import ru.urfu.converterbot.keyboard.renderers.TelegramKeyboardRenderer;
 
+import com.sun.net.httpserver.HttpServer;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 
-/**
- * Точка входа в приложение.
- * <p>
- * Отвечает за загрузку конфигураций Telegram и Discord ботов, инициализацию
- * общей логики и хранилища, а также запуск обоих ботов.
- */
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+
 public class BotApplication {
 
-    /**
-     * Логгер для записи событий запуска приложения.
-     */
-    private static final Logger logger = LoggerFactory.getLogger(BotApplication.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(BotApplication.class);
 
     /**
      * Главный метод приложения. Запускает процесс инициализации и регистрации бота.
@@ -31,13 +27,46 @@ public class BotApplication {
      */
     public static void main(String[] args) {
         try {
-            var telegramConfig = new TelegramBotConfig("config/telegram.properties");
-            var discordConfig = new DiscordBotConfig("config/discord.properties");
-            var dbConfig = new DatabaseConfig("config/database.properties");
+            int port = Integer.parseInt(
+                    System.getenv().getOrDefault("PORT", "10000")
+            );
+
+            HttpServer server = HttpServer.create(
+                    new InetSocketAddress("0.0.0.0", port), 0
+            );
+
+            server.createContext("/", exchange -> {
+                byte[] response =
+                        "ConverterBot is running".getBytes(StandardCharsets.UTF_8);
+
+                exchange.getResponseHeaders().set(
+                        "Content-Type", "text/plain; charset=UTF-8"
+                );
+                exchange.sendResponseHeaders(200, response.length);
+
+                try (var output = exchange.getResponseBody()) {
+                    output.write(response);
+                }
+            });
+
+            server.start();
+            logger.info("HTTP-сервер запущен на порту {}", port);
+
+            var telegramConfig =
+                    new TelegramBotConfig("config/telegram.properties");
+            var discordConfig =
+                    new DiscordBotConfig("config/discord.properties");
+            var dbConfig =
+                    new DatabaseConfig("config/database.properties");
+
             logger.info("Конфигурация успешно загружена");
             var context = new BotApplicationContext(dbConfig);
             context.start();
-            var botLogic = new BotLogic(context.textProcessor, context.actionProcessor);
+
+            var botLogic = new BotLogic(
+                    context.textProcessor,
+                    context.actionProcessor
+            );
 
             var telegramBot = new TelegramBot(
                     telegramConfig.token(),

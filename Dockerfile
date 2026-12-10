@@ -6,4 +6,4 @@ COPY target/EchoBot.jar app.jar
 
 RUN mkdir -p /app/config /app/data
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Xms64m", "-Xmx384m", "-jar", "app.jar"]
